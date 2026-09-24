@@ -1,0 +1,16 @@
+{
+  "name": "kytn-content-archive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Baseline inventory and stable-ID migration tooling for the archived Markdown corpus.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "inventory": "node scripts/inventory-content.mjs",
+    "inventory:dry-run": "node scripts/inventory-content.mjs --dry-run",
+    "inventory:verify": "node scripts/inventory-content.mjs --verify",
+    "test": "node --test test/*.test.mjs"
+  }
+}
