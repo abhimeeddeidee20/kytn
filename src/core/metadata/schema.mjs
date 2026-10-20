@@ -39,3 +39,17 @@ export async function loadContentSchema(schemaPath = DEFAULT_SCHEMA_PATH) {
   }
   return assertContentSchema(parsed);
 }
+
+export function loadContentSchemaSync(schemaPath = DEFAULT_SCHEMA_PATH) {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(schemaPath, 'utf8'));
+  } catch (error) {
+    throw new InventoryError(
+      ERROR_CODES.UNSUPPORTED_SCHEMA,
+      `Cannot read content schema at ${schemaPath}: ${error.message}`,
+      { schemaPath, cause: error },
+    );
+  }
+  return assertContentSchema(parsed);
+}
