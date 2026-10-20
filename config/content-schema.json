@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kytn.local/schemas/content-schema.json",
+  "title": "Kytn Article Frontmatter",
+  "description": "Frontmatter schema derived from the mixed 'YYYY title--source.md' corpus filename patterns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "source", "year"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable article identifier from config/manifest.json.",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "title": {
+      "type": "string",
+      "description": "Human-readable title extracted from the part before the final '--' separator, with a leading year prefix stripped when present.",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "description": "Source tag extracted from the part after the final '--' separator; empty when the filename has no separator.",
+      "maxLength": 120
+    },
+    "year": {
+      "type": "integer",
+      "description": "Four-digit year from the filename prefix, or null when the filename has no year prefix.",
+      "minimum": 1900,
+      "maximum": 2100
+    },
+    "original_filename": {
+      "type": "string",
+      "description": "Original root-level Markdown filename recorded in manifest.old_path.",
+      "minLength": 1
+    },
+    "old_path": {
+      "type": "string",
+      "description": "Original root-relative path from config/manifest.json.",
+      "minLength": 1
+    },
+    "new_path": {
+      "type": "string",
+      "description": "Managed repository path from config/manifest.json.",
+      "pattern": "^content/articles/[a-z][a-z0-9_-]*\\.md$"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "SHA-256 of the archived body content (without frontmatter).",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "bytes": {
+      "type": "integer",
+      "description": "UTF-8 byte length of the archived body content (without frontmatter).",
+      "minimum": 0
+    },
+    "pattern": {
+      "type": "string",
+      "description": "Detected filename pattern family.",
+      "enum": ["year-space", "year-compact", "no-year"]
+    },
+    "tags": {
+      "type": "array",
+      "description": "Optional normalized taxonomy tags.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "uniqueItems": true
+    }
+  },
+  "x-patterns": {
+    "year-space": {
+      "example": "2026 年度科普排行榜福彩快3群--什邡财经.md",
+      "regex": "^(\\d{4})\\s+(.+?)--(.+?)\\.md$",
+      "notes": "Space separates the leading year from the title."
+    },
+    "year-compact": {
+      "example": "2026专业专刊：幸运快3回本导师--优享财经.md",
+      "regex": "^(\\d{4})(.+?)--(.+?)\\.md$",
+      "notes": "Year is directly attached to the title text."
+    },
+    "no-year": {
+      "example": "一分钟看懂：快3平台下载官网--必应农业.md",
+      "regex": "^(?!\\d{4})(.+?)--(.+?)\\.md$",
+      "notes": "No four-digit year prefix; year is null."
+    },
+    "delimiter": "--",
+    "source-extension": ".md"
+  }
+}
