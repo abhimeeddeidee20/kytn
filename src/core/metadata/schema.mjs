@@ -53,3 +53,12 @@ export function loadContentSchemaSync(schemaPath = DEFAULT_SCHEMA_PATH) {
   }
   return assertContentSchema(parsed);
 }
+
+export function getCachedSchema() {
+  if (!cachedSchema) cachedSchema = loadContentSchemaSync();
+  return cachedSchema;
+}
+
+export function setCachedSchema(schema) {
+  cachedSchema = schema ? assertContentSchema(schema) : null;
+}
