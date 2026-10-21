@@ -153,3 +153,54 @@ export function validateMetadata(metadata, schema = null) {
   }
   return metadata;
 }
+
+function validateField(key, value, rule) {
+  const fail = (message) => {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, message, { field: key, value });
+  };
+  switch (rule.type) {
+    case 'string':
+      if (typeof value !== 'string') fail(`${key} must be a string`);
+      if (rule.minLength !== undefined && value.length < rule.minLength) {
+        fail(`${key} must be at least ${rule.minLength} characters`);
+      }
+      if (rule.maxLength !== undefined && value.length > rule.maxLength) {
+        fail(`${key} must be at most ${rule.maxLength} characters`);
+      }
+      if (rule.pattern && !new RegExp(rule.pattern).test(value)) {
+        fail(`${key} does not match ${rule.pattern}`);
+      }
+      break;
+    case 'integer':
+      if (!Number.isInteger(value)) {
+        // JSON Schema allows null only for explicitly nullable fields; year is nullable.
+        if (value === null && key === 'year') break;
+        fail(`${key} must be an integer`);
+      }
+      if (typeof value === 'number') {
+        if (rule.minimum !== undefined && value < rule.minimum) fail(`${key} is below minimum`);
+        if (rule.maximum !== undefined && value > rule.maximum) fail(`${key} is above maximum`);
+      }
+      break;
+    case 'array':
+      if (!Array.isArray(value)) fail(`${key} must be an array`);
+      for (const item of value) {
+        if (typeof item !== 'string') fail(`${key} items must be strings`);
+        if (rule.items?.minLength !== undefined && item.length < rule.items.minLength) {
+          fail(`${key} contains an empty item`);
+        }
+        if (rule.items?.maxLength !== undefined && item.length > rule.items.maxLength) {
+          fail(`${key} contains an overly long item`);
+        }
+      }
+      if (rule.uniqueItems && new Set(value).size !== value.length) {
+        fail(`${key} items must be unique`);
+      }
+      break;
+    default:
+      break;
+  }
+  if (rule.enum && !rule.enum.includes(value)) {
+    fail(`${key} must be one of: ${rule.enum.join(', ')}`);
+  }
+}
