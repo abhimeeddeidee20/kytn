@@ -18,3 +18,44 @@ export const FRONTMATTER_DELIMITER = '---';
  * @param {string} text Raw Markdown content
  * @returns {{ frontmatter: Record<string, unknown>, body: string, hasFrontmatter: boolean }}
  */
+export function splitFrontmatter(text) {
+  if (typeof text !== 'string') {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Markdown content must be a string');
+  }
+  const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const lines = normalized.split('\n');
+  if (lines[0] !== FRONTMATTER_DELIMITER) {
+    return { frontmatter: {}, body: normalized, hasFrontmatter: false };
+  }
+  const end = lines.indexOf(FRONTMATTER_DELIMITER, 1);
+  if (end === -1) {
+    throw new InventoryError(
+      ERROR_CODES.INVALID_FRONTMATTER,
+      'Unterminated frontmatter block: missing closing "---"',
+    );
+  }
+  const frontmatter = Object.create(null);
+  for (let i = 1; i < end; i += 1) {
+    const line = lines[i];
+    if (line.trim() === '') continue;
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(line);
+    if (!match) {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        `Malformed frontmatter line ${i + 1}: ${line}`,
+        { line: i + 1 },
+      );
+    }
+    const [, key, rawValue] = match;
+    if (Object.hasOwn(frontmatter, key)) {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_FRONTMATTER,
+        `Duplicate frontmatter key: ${key}`,
+        { key },
+      );
+    }
+    frontmatter[key] = parseScalar(rawValue.trim());
+  }
+  const body = lines.slice(end + 1).join('\n').replace(/^\n/, '');
+  return { frontmatter: { ...frontmatter }, body, hasFrontmatter: true };
+}
