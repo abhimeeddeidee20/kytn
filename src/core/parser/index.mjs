@@ -87,3 +87,13 @@ export function parseCorpusFilename(filename, schema = null) {
     source_key: normalizeSourceKey(trimmed),
   };
 }
+
+/**
+ * Parse the old_path recorded in a manifest entry, which may be root-relative.
+ */
+export function parseManifestFilename(oldPath, schema = null) {
+  if (typeof oldPath !== 'string' || oldPath.trim() === '') {
+    throw new InventoryError(ERROR_CODES.INVALID_FILENAME, 'old_path must be a non-empty string');
+  }
+  return parseCorpusFilename(path.basename(oldPath.replace(/\\/g, '/')), schema);
+}
