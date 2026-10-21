@@ -46,3 +46,24 @@ export function normalizeSource(source) {
 /**
  * Normalize taxonomy tags: unique, non-empty, trimmed strings.
  */
+export function normalizeTags(tags) {
+  if (tags === undefined || tags === null) return [];
+  if (!Array.isArray(tags)) {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'tags must be an array');
+  }
+  const result = [];
+  for (const tag of tags) {
+    if (typeof tag !== 'string') {
+      throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'Each tag must be a string');
+    }
+    const clean = tag.normalize('NFKC').replace(/\s+/g, ' ').trim();
+    if (clean === '') continue;
+    if (!result.includes(clean)) result.push(clean);
+  }
+  return result;
+}
+
+/**
+ * Build canonical frontmatter from a manifest entry and the article body.
+ * All values are checked against the schema's required fields and constraints.
+ */
