@@ -67,3 +67,89 @@ export function normalizeTags(tags) {
  * Build canonical frontmatter from a manifest entry and the article body.
  * All values are checked against the schema's required fields and constraints.
  */
+export function normalizeMetadata(entry, body, options = {}) {
+  if (!entry || typeof entry !== 'object') {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'Manifest entry must be an object');
+  }
+  if (typeof body !== 'string') {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'Article body must be a string');
+  }
+  const schema = options.schema ?? getCachedSchema();
+  assertContentSchema(schema);
+  for (const field of schema.required) {
+    if (entry[field] === undefined || entry[field] === null || entry[field] === '') {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_METADATA,
+        `Missing required metadata field: ${field}`,
+        { field },
+      );
+    }
+  }
+
+  const parsed = parseManifestFilename(entry.old_path, schema);
+  const id = String(entry.id).trim();
+  if (!/^[a-z][a-z0-9_-]*$/i.test(id)) {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, `Invalid article id: ${id}`, { id });
+  }
+  const title = normalizeTitle(parsed.title);
+  const source = normalizeSource(parsed.source);
+  const year = parsed.year;
+  const maxSourceLength = schema.properties.source?.maxLength ?? Infinity;
+  if (source.length > maxSourceLength) {
+    throw new InventoryError(
+      ERROR_CODES.INVALID_METADATA,
+      `Source exceeds maxLength ${maxSourceLength}`,
+      { source },
+    );
+  }
+  if (title.length < (schema.properties.title?.minLength ?? 1)) {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'Normalized title is too short');
+  }
+
+  const metadata = {
+    id,
+    title,
+    source,
+    year,
+    original_filename: path.basename(entry.old_path.replace(/\\/g, '/')),
+    old_path: entry.old_path,
+    new_path: entry.new_path,
+    sha256: sha256Text(body),
+    bytes: Buffer.byteLength(body, 'utf8'),
+    pattern: parsed.pattern,
+    tags: normalizeTags(options.tags),
+  };
+
+  validateMetadata(metadata, schema);
+  return metadata;
+}
+
+/**
+ * Validate a frontmatter object against the schema's declared constraints.
+ * Unknown keys are rejected when additionalProperties is false.
+ */
+export function validateMetadata(metadata, schema = null) {
+  const spec = schema ?? getCachedSchema();
+  assertContentSchema(spec);
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new InventoryError(ERROR_CODES.INVALID_METADATA, 'Metadata must be an object');
+  }
+  if (spec.additionalProperties === false) {
+    for (const key of Object.keys(metadata)) {
+      if (!Object.hasOwn(spec.properties, key)) {
+        throw new InventoryError(ERROR_CODES.INVALID_METADATA, `Unknown metadata field: ${key}`, { key });
+      }
+    }
+  }
+  for (const key of spec.required) {
+    if (metadata[key] === undefined) {
+      throw new InventoryError(ERROR_CODES.INVALID_METADATA, `Missing required field: ${key}`, { key });
+    }
+  }
+  for (const [key, value] of Object.entries(metadata)) {
+    const rule = spec.properties[key];
+    if (!rule) continue;
+    validateField(key, value, rule);
+  }
+  return metadata;
+}
