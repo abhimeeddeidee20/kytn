@@ -204,3 +204,36 @@ function validateField(key, value, rule) {
     fail(`${key} must be one of: ${rule.enum.join(', ')}`);
   }
 }
+
+/**
+ * Convert a metadata record into YAML-compatible frontmatter lines.
+ * Strings containing YAML-special characters are double-quoted and escaped.
+ */
+export function serializeFrontmatter(metadata, schema = null) {
+  validateMetadata(metadata, schema);
+  const lines = ['---'];
+  for (const [key, value] of Object.entries(metadata)) {
+    if (value === undefined) continue;
+    lines.push(`${key}: ${formatYamlValue(value)}`);
+  }
+  lines.push('---');
+  return lines.join('\n');
+}
+
+export function formatYamlValue(value) {
+  if (value === null) return 'null';
+  if (typeof value === 'boolean' || typeof value === 'number') return String(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => formatYamlValue(item)).join(', ')}]`;
+  }
+  const text = String(value);
+  if (
+    text === '' ||
+    /^[\s]|[\s]$/.test(text) ||
+    /[:#\[\]{}"'`|>&*?!,%\n\r]/.test(text) ||
+    /^(true|false|null|~|\d+)$/i.test(text)
+  ) {
+    return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+  }
+  return text;
+}
