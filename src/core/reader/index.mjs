@@ -82,3 +82,26 @@ function unquote(value) {
   if (value === 'false') return false;
   return value;
 }
+
+/**
+ * Read an article from disk relative to a root directory and return raw text
+ * plus the split frontmatter/body view.
+ */
+export async function readArticle(rootDir, relativePath) {
+  const safePath = assertSafeRelativePath(relativePath, 'relativePath');
+  const target = path.join(rootDir, ...safePath.split('/'));
+  let text;
+  try {
+    text = await fs.readFile(target, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR') {
+      throw new InventoryError(
+        ERROR_CODES.SOURCE_MISSING,
+        `Article not found: ${safePath}`,
+        { relativePath: safePath, cause: error.code },
+      );
+    }
+    throw error;
+  }
+  return { path: safePath, raw: text, ...splitFrontmatter(text) };
+}
