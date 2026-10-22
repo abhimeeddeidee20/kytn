@@ -69,3 +69,16 @@ function parseScalar(raw) {
   }
   return unquote(raw);
 }
+
+function unquote(value) {
+  if (value.length >= 2) {
+    const first = value[0];
+    if ((first === '"' || first === "'") && value[value.length - 1] === first) {
+      return value.slice(1, -1);
+    }
+  }
+  if (value === 'null' || value === '~') return null;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}
