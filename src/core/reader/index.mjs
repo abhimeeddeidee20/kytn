@@ -59,3 +59,13 @@ export function splitFrontmatter(text) {
   const body = lines.slice(end + 1).join('\n').replace(/^\n/, '');
   return { frontmatter: { ...frontmatter }, body, hasFrontmatter: true };
 }
+
+function parseScalar(raw) {
+  if (raw === '') return '';
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    const inner = raw.slice(1, -1).trim();
+    if (inner === '') return [];
+    return inner.split(',').map((item) => unquote(item.trim()));
+  }
+  return unquote(raw);
+}
