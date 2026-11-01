@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kytn.local/config/validation-rules.json",
+  "title": "Kytn Content Validation Rules",
+  "description": "Thresholds, link policy and actionable diagnostic catalog for the article validation pipeline.",
+  "version": 1,
+  "limits": {
+    "maxFileBytes": 1048576,
+    "maxFileChars": 1000000,
+    "maxFilenameLength": 240,
+    "maxTitleLength": 300,
+    "maxSlugLength": 200,
+    "maxTags": 32,
+    "minYear": 1900,
+    "maxYear": 2100,
+    "maxLinkLength": 2048
+  },
+  "linkPolicy": {
+    "allowedProtocols": ["https", "http", "mailto"],
+    "blockedProtocols": ["javascript", "data", "vbscript", "file", "ftp"],
+    "requireHttps": false,
+    "allowProtocolRelative": false,
+    "allowRelativeLinks": true,
+    "blockedHosts": [],
+    "blockedHostPatterns": []
+  },
+  "filenamePolicy": {
+    "requireDelimiter": true,
+    "requireYear": false,
+    "allowUppercaseExtension": true,
+    "allowedPatterns": ["year-space", "year-compact", "no-year"]
+  },
+  "rules": {
+    "VAL-EMPTY-FILE": {
+      "severity": "error",
+      "category": "content",
+      "title": "Empty or whitespace-only file",
+      "message": "File is empty or contains only whitespace/BOM characters",
+      "remediation": "Remove the empty file or restore article content and frontmatter."
+    },
+    "VAL-OVERSIZED-DOCUMENT": {
+      "severity": "error",
+      "category": "content",
+      "title": "Oversized document",
+      "message": "Document exceeds the configured byte or character limit",
+      "remediation": "Split the article into smaller documents or raise limits.maxFileBytes / limits.maxFileChars in config/validation-rules.json."
+    },
+    "VAL-INVALID-DATE": {
+      "severity": "error",
+      "category": "metadata",
+      "title": "Invalid date or year",
+      "message": "Year/date is malformed, incomplete, or outside the allowed range",
+      "remediation": "Use a four-digit year between 1900 and 2100, or an ISO date YYYY-MM-DD (e.g. 2026-09-06)."
+    },
+    "VAL-DUPLICATE-SLUG": {
+      "severity": "error",
+      "category": "identity",
+      "title": "Duplicate title slug",
+      "message": "Normalized title slug collides with another document",
+      "remediation": "Disambiguate the title or rename one of the colliding files, then regenerate config/manifest.json."
+    },
+    "VAL-MISSING-TITLE": {
+      "severity": "error",
+      "category": "metadata",
+      "title": "Missing title",
+      "message": "Title is absent, blank, or cannot be derived from the filename",
+      "remediation": "Add a non-empty `title:` frontmatter field or rename the file to `<title>--<source>.md`."
+    },
+    "VAL-MISSING-SOURCE": {
+      "severity": "error",
+      "category": "metadata",
+      "title": "Missing source",
+      "message": "Source tag is absent or blank",
+      "remediation": "Add a `source:` frontmatter field or rename the file to `<title>--<source>.md`."
+    },
+    "VAL-UNSAFE-LINK": {
+      "severity": "error",
+      "category": "security",
+      "title": "Unsafe link",
+      "message": "Link uses a disallowed protocol, host, or contains control/encoded characters",
+      "remediation": "Replace the URL with an https:// link from an allowed host or remove it; see linkPolicy in config/validation-rules.json."
+    },
+    "VAL-MALFORMED-FILENAME": {
+      "severity": "error",
+      "category": "filename",
+      "title": "Malformed filename variant",
+      "message": "Filename violates the corpus naming contract",
+      "remediation": "Rename to `<YYYY >title--source.md` (with ASCII `.md` extension, no empty delimiter sides, no control characters)."
+    },
+    "VAL-INVALID-FRONTMATTER": {
+      "severity": "error",
+      "category": "frontmatter",
+      "title": "Malformed frontmatter",
+      "message": "Frontmatter block is unterminated, has malformed lines, or duplicate keys",
+      "remediation": "Wrap metadata in matching `---` lines and use unique `key: value` entries."
+    },
+    "VAL-UNSAFE-PATH": {
+      "severity": "error",
+      "category": "security",
+      "title": "Unsafe path",
+      "message": "Path contains traversal segments, absolute prefixes, or reserved Windows names",
+      "remediation": "Use a clean relative repository path such as content/articles/<id>.md."
+    },
+    "VAL-UNKNOWN-FIELD": {
+      "severity": "error",
+      "category": "metadata",
+      "title": "Unknown metadata field",
+      "message": "Frontmatter declares a field not listed in content-schema.json",
+      "remediation": "Remove the field or add it to config/content-schema.json."
+    },
+    "VAL-INVALID-METADATA": {
+      "severity": "error",
+      "category": "metadata",
+      "title": "Invalid metadata value",
+      "message": "Metadata field fails its schema constraint",
+      "remediation": "Correct the value to match config/content-schema.json (type, length, pattern, or enum)."
+    },
+    "VAL-INVALID-SCHEMA": {
+      "severity": "error",
+      "category": "config",
+      "title": "Invalid configuration",
+      "message": "Content schema or validation rules configuration cannot be loaded",
+      "remediation": "Repair the JSON syntax and required keys in config/content-schema.json or config/validation-rules.json."
+    },
+    "VAL-MISSING-FILE": {
+      "severity": "error",
+      "category": "content",
+      "title": "Missing article file",
+      "message": "Expected article file does not exist on disk",
+      "remediation": "Restore the file from the archive or remove the stale config/manifest.json entry."
+    },
+    "VAL-DUPLICATE-ID": {
+      "severity": "error",
+      "category": "identity",
+      "title": "Duplicate article ID",
+      "message": "Two entries declare the same stable article identifier",
+      "remediation": "Regenerate stable IDs with npm run inventory:dry-run and resolve the path collision."
+    },
+    "VAL-CHECKSUM-MISMATCH": {
+      "severity": "error",
+      "category": "integrity",
+      "title": "Checksum mismatch",
+      "message": "Article content SHA-256 differs from config/manifest.json",
+      "remediation": "Re-run the migration or update the manifest checksum after an intentional edit."
+    },
+    "VAL-UNTRACKED-FILE": {
+      "severity": "warning",
+      "category": "integrity",
+      "title": "Untracked article",
+      "message": "Article exists in the managed directory but is not listed in config/manifest.json",
+      "remediation": "Rebuild the manifest or remove the untracked file."
+    }
+  }
+}
