@@ -127,3 +127,21 @@ export function checkLink(url, policy) {
   }
   return { safe: true, reason: 'RELATIVE' };
 }
+
+/**
+ * Scan a Markdown document for unsafe links.
+ * Returns an array of findings with line numbers and reasons.
+ */
+export function checkDocumentLinks(text, policy) {
+  const findings = [];
+  const maxLength = policy.maxLinkLength ?? Infinity;
+  for (const link of extractLinks(text)) {
+    if (link.url.length > maxLength) {
+      findings.push({ ...link, safe: false, reason: 'LINK_TOO_LONG' });
+      continue;
+    }
+    const result = checkLink(link.url, policy);
+    if (!result.safe) findings.push({ ...link, ...result });
+  }
+  return findings;
+}
