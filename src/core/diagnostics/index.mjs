@@ -40,3 +40,46 @@ export function loadValidationRulesSync(rulesPath = DEFAULT_RULES_PATH) {
   return assertValidationRules(parsed);
 }
 
+export async function loadValidationRules(rulesPath = DEFAULT_RULES_PATH) {
+  let parsed;
+  try {
+    parsed = JSON.parse(await fs.readFile(rulesPath, 'utf8'));
+  } catch (error) {
+    throw new TypeError(`Cannot read validation rules at ${rulesPath}: ${error.message}`);
+  }
+  return assertValidationRules(parsed);
+}
+
+export function getValidationRules() {
+  if (!cachedRules) cachedRules = loadValidationRulesSync();
+  return cachedRules;
+}
+
+export function setValidationRules(rules) {
+  cachedRules = rules ? assertValidationRules(rules) : null;
+  return cachedRules;
+}
+
+export function getRule(ruleId, rules = null) {
+  const catalog = (rules ?? getValidationRules()).rules;
+  return catalog[ruleId] ?? null;
+}
+
+/**
+ * Map legacy typed InventoryError codes to stable diagnostic rule IDs.
+ */
+export const ERROR_CODE_TO_RULE = Object.freeze({
+  [ERROR_CODES.INVALID_INPUT]: 'VAL-MALFORMED-FILENAME',
+  [ERROR_CODES.UNSAFE_PATH]: 'VAL-UNSAFE-PATH',
+  [ERROR_CODES.INVALID_MANIFEST]: 'VAL-INVALID-METADATA',
+  [ERROR_CODES.SOURCE_MISSING]: 'VAL-MISSING-FILE',
+  [ERROR_CODES.CHECKSUM_MISMATCH]: 'VAL-CHECKSUM-MISMATCH',
+  [ERROR_CODES.TARGET_CONFLICT]: 'VAL-DUPLICATE-ID',
+  [ERROR_CODES.MANIFEST_MISSING]: 'VAL-MISSING-FILE',
+  [ERROR_CODES.UNTRACKED_FILE]: 'VAL-UNTRACKED-FILE',
+  [ERROR_CODES.INVALID_FRONTMATTER]: 'VAL-INVALID-FRONTMATTER',
+  [ERROR_CODES.INVALID_FILENAME]: 'VAL-MALFORMED-FILENAME',
+  [ERROR_CODES.INVALID_METADATA]: 'VAL-INVALID-METADATA',
+  [ERROR_CODES.UNSUPPORTED_SCHEMA]: 'VAL-INVALID-SCHEMA',
+});
+
