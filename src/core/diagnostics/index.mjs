@@ -83,3 +83,42 @@ export const ERROR_CODE_TO_RULE = Object.freeze({
   [ERROR_CODES.UNSUPPORTED_SCHEMA]: 'VAL-INVALID-SCHEMA',
 });
 
+export function mapErrorToRule(error) {
+  if (error && typeof error.ruleId === 'string') return error.ruleId;
+  return ERROR_CODE_TO_RULE[error?.code] ?? 'VAL-INVALID-METADATA';
+}
+
+/**
+ * Create a single diagnostic record, enriched from the rule catalog.
+ */
+export function createDiagnostic({
+  ruleId,
+  path: filePath = '<input>',
+  line = null,
+  column = null,
+  message = null,
+  details = {},
+  severity = null,
+  rules = null,
+}) {
+  const rule = getRule(ruleId, rules);
+  if (!rule) {
+    throw new TypeError(`Unknown validation rule ID: ${ruleId}`);
+  }
+  const diagnostic = {
+    ruleId,
+    severity: severity ?? rule.severity,
+    category: rule.category,
+    path: filePath,
+    message: message ?? rule.message,
+    remediation: rule.remediation,
+    details,
+  };
+  if (line !== null && line !== undefined) diagnostic.line = line;
+  if (column !== null && column !== undefined) diagnostic.column = column;
+  return diagnostic;
+}
+
+/**
+ * Collect diagnostics for one or many documents and render actionable reports.
+ */
