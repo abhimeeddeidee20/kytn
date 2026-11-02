@@ -204,3 +204,9 @@ export class DiagnosticCollector {
     return `${lines.join('\n')}\n`;
   }
 }
+
+export function formatDiagnostics(diagnostics, options = {}) {
+  const collector = new DiagnosticCollector(options);
+  collector.diagnostics = [...diagnostics];
+  return collector.format(options);
+}
