@@ -122,3 +122,85 @@ export function createDiagnostic({
 /**
  * Collect diagnostics for one or many documents and render actionable reports.
  */
+export class DiagnosticCollector {
+  constructor(options = {}) {
+    this.rules = assertValidationRules(options.rules ?? getValidationRules());
+    this.diagnostics = [];
+  }
+
+  add({ ruleId, path: filePath = '<input>', line = null, column = null, message = null, details = {} }) {
+    const diagnostic = createDiagnostic({
+      ruleId,
+      path: filePath,
+      line,
+      column,
+      message,
+      details,
+      rules: this.rules,
+    });
+    this.diagnostics.push(diagnostic);
+    return diagnostic;
+  }
+
+  addFromError(error, { path: filePath = '<input>', ruleId = null, details = {} } = {}) {
+    const resolved = ruleId ?? mapErrorToRule(error);
+    return this.add({
+      ruleId: resolved,
+      path: filePath,
+      message: error?.message ?? null,
+      details: {
+        code: error?.code ?? 'UNEXPECTED_ERROR',
+        ...details,
+        ...(error?.details ?? {}),
+      },
+    });
+  }
+
+  get errors() {
+    return this.diagnostics.filter((d) => d.severity === 'error');
+  }
+
+  get warnings() {
+    return this.diagnostics.filter((d) => d.severity === 'warning');
+  }
+
+  get ok() {
+    return this.errors.length === 0;
+  }
+
+  forRule(ruleId) {
+    return this.diagnostics.filter((d) => d.ruleId === ruleId);
+  }
+
+  forPath(filePath) {
+    return this.diagnostics.filter((d) => d.path === filePath);
+  }
+
+  toJSON() {
+    return {
+      ok: this.ok,
+      errors: this.errors.length,
+      warnings: this.warnings.length,
+      diagnostics: this.diagnostics,
+    };
+  }
+
+  format({ verbose = false } = {}) {
+    if (this.diagnostics.length === 0) return 'Validation passed: 0 diagnostics.\n';
+    const lines = [];
+    for (const d of this.diagnostics) {
+      const position = d.line !== undefined ? `:${d.line}${d.column !== undefined ? `:${d.column}` : ''}` : '';
+      lines.push(`[${d.ruleId}] ${d.severity.toUpperCase()} ${d.path}${position} — ${d.message}`);
+      if (verbose) {
+        lines.push(`  remediation: ${d.remediation}`);
+        if (d.details && Object.keys(d.details).length > 0) {
+          lines.push(`  details: ${JSON.stringify(d.details)}`);
+        }
+      }
+    }
+    lines.push(
+      `Summary: ${this.errors.length} error(s), ${this.warnings.length} warning(s).`,
+    );
+    return `${lines.join('\n')}\n`;
+  }
+}
