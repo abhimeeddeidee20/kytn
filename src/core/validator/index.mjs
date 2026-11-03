@@ -1,0 +1,87 @@
+/**
+ * Core content validation with boundary checks and actionable diagnostics.
+ *
+ * Validates file boundaries (empty/oversized), filename variants, frontmatter,
+ * required metadata fields, dates, slug uniqueness, and link safety. Every
+ * finding is emitted as a diagnostic with a stable ruleId and file path.
+ */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { ERROR_CODES, InventoryError } from '../../../scripts/lib/errors.mjs';
+import { assertSafeRelativePath } from '../../../scripts/lib/ids.mjs';
+import { DiagnosticCollector, getValidationRules, mapErrorToRule } from '../diagnostics/index.mjs';
+import { splitFrontmatter } from '../reader/index.mjs';
+import { parseCorpusFilename } from '../parser/index.mjs';
+import { validateMetadata, getCachedSchema } from '../metadata/index.mjs';
+import { checkDocumentLinks } from './links.mjs';
+
+export { checkDocumentLinks, checkLink, extractLinks } from './links.mjs';
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/;
+const TIME_SUFFIX = /^\d{4}年\d{1,2}月\d{1,2}日(?:\d{1,2}时\d{1,2}分(?:\d{1,2}秒)?)?$/;
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+export function slugifyTitle(title) {
+  if (typeof title !== 'string') return '';
+  return title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/[^\p{L}\p{N}-]+/gu, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/**
+ * Validate a year/date value against the configured year range and calendar.
+ * Accepts integer years, "YYYY", ISO dates (YYYY-MM-DD), and Chinese date
+ * stamps (YYYY年MM月DD日...). Returns { valid, year, error }.
+ */
+export function validateDate(value, limits = {}) {
+  const minYear = limits.minYear ?? 1900;
+  const maxYear = limits.maxYear ?? 2100;
+  const isValidYear = (year) => Number.isInteger(year) && year >= minYear && year <= maxYear;
+
+  if (typeof value === 'number' || (typeof value === 'string' && /^\d{4}$/.test(value.trim()))) {
+    const year = Number(value);
+    return isValidYear(year)
+      ? { valid: true, year }
+      : { valid: false, year, error: `Year ${year} outside ${minYear}-${maxYear}` };
+  }
+  if (value === null || value === undefined || value === '') {
+    return { valid: false, year: null, error: 'Missing date or year' };
+  }
+  if (typeof value !== 'string') {
+    return { valid: false, year: null, error: 'Date must be a year, ISO date, or Chinese date string' };
+  }
+  const text = value.trim();
+  let year;
+  let month = null;
+  let day = null;
+  const iso = ISO_DATE.exec(text);
+  const zh = TIME_SUFFIX.exec(text);
+  if (iso) {
+    [, year, month, day] = iso.map((part, i) => (i === 0 ? part : Number(part)));
+  } else if (zh) {
+    const parts = /^(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(text);
+    [, year, month, day] = parts.map((part, i) => (i === 0 ? part : Number(part)));
+  } else {
+    return { valid: false, year: null, error: `Unrecognized date format: ${text}` };
+  }
+  if (!isValidYear(year)) {
+    return { valid: false, year, error: `Year ${year} outside ${minYear}-${maxYear}` };
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return { valid: false, year, error: `Invalid calendar date: ${text}` };
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    return { valid: false, year, error: `Impossible calendar date: ${text}` };
+  }
+  return { valid: true, year, month, day };
+}
+
+/**
+ * Validate filename variants against the corpus naming contract.
+ * Returns { valid, issues } where each issue is { ruleId, message, details }.
+ */
