@@ -85,3 +85,73 @@ export function validateDate(value, limits = {}) {
  * Validate filename variants against the corpus naming contract.
  * Returns { valid, issues } where each issue is { ruleId, message, details }.
  */
+export function validateFilenameVariant(filename, { limits = {}, filenamePolicy = {} } = {}) {
+  const issues = [];
+  const maxLength = limits.maxFilenameLength ?? 240;
+  if (typeof filename !== 'string' || filename.trim() === '') {
+    return { valid: false, issues: [{ ruleId: 'VAL-MALFORMED-FILENAME', message: 'Filename must be a non-empty string' }] };
+  }
+  if (filename.includes('/') || filename.includes('\\')) {
+    issues.push({ ruleId: 'VAL-UNSAFE-PATH', message: `Expected a bare filename, got a path: ${filename}` });
+  }
+  const base = filename.trim();
+  if (CONTROL_CHARS.test(base)) {
+    issues.push({ ruleId: 'VAL-MALFORMED-FILENAME', message: 'Filename contains control characters' });
+  }
+  if (base.length > maxLength) {
+    issues.push({ ruleId: 'VAL-MALFORMED-FILENAME', message: `Filename exceeds ${maxLength} characters` });
+  }
+  const ext = path.extname(base);
+  const allowUpper = filenamePolicy.allowUppercaseExtension !== false;
+  if (ext !== '.md' && (!allowUpper || ext.toLowerCase() !== '.md')) {
+    issues.push({ ruleId: 'VAL-MALFORMED-FILENAME', message: `Expected a .md extension: ${filename}` });
+  }
+  if (base === '.md' || base.toLowerCase() === '.md') {
+    issues.push({ ruleId: 'VAL-MISSING-TITLE', message: 'Filename has no title stem' });
+  }
+  const stem = base.slice(0, base.length - ext.length);
+  const delimiter = filenamePolicy.delimiter ?? '--';
+  const separator = stem.lastIndexOf(delimiter);
+  if (separator === -1) {
+    if (filenamePolicy.requireDelimiter) {
+      issues.push({ ruleId: 'VAL-MISSING-SOURCE', message: `Missing "${delimiter}" separator: ${filename}` });
+    }
+  } else {
+    const titlePart = stem.slice(0, separator).trim();
+    const sourcePart = stem.slice(separator + delimiter.length).trim();
+    if (titlePart === '') {
+      issues.push({ ruleId: 'VAL-MISSING-TITLE', message: `Empty title before "${delimiter}": ${filename}` });
+    }
+    if (sourcePart === '') {
+      issues.push({ ruleId: 'VAL-MISSING-SOURCE', message: `Empty source after "${delimiter}": ${filename}` });
+    }
+    if (stem.indexOf(delimiter) !== separator) {
+      issues.push({
+        ruleId: 'VAL-MALFORMED-FILENAME',
+        message: `Multiple "${delimiter}" separators; the final separator is authoritative: ${filename}`,
+      });
+    }
+    if (sourcePart.length > (limits.maxTitleLength ?? 300)) {
+      issues.push({ ruleId: 'VAL-MALFORMED-FILENAME', message: 'Source tag is excessively long' });
+    }
+  }
+  const yearMatch = /^(\d{4})(?:\s+(.*)|(.+))$/s.exec(stem);
+  if (yearMatch) {
+    const year = Number(yearMatch[1]);
+    const check = validateDate(year, limits);
+    if (!check.valid) {
+      issues.push({ ruleId: 'VAL-INVALID-DATE', message: check.error });
+    }
+    if ((yearMatch[2] ?? yearMatch[3] ?? '').trim() === '') {
+      issues.push({ ruleId: 'VAL-MISSING-TITLE', message: 'Year prefix has no title text' });
+    }
+  } else if (/^\d{4}$/.test(stem.trim())) {
+    issues.push({ ruleId: 'VAL-MISSING-TITLE', message: 'Filename contains only a year' });
+  }
+  return { valid: issues.length === 0, issues };
+}
+
+/**
+ * Validate a single document (raw text plus its repository path).
+ * Options: { rules, schema, seenSlugs, seenIds, requireFrontmatter }.
+ */
