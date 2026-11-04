@@ -418,3 +418,20 @@ export async function validateDocuments(documents, options = {}) {
   }
   return collector;
 }
+
+export async function collectManagedArticles(rootDir) {
+  const dir = path.join(rootDir, 'content', 'articles');
+  let names;
+  try {
+    names = (await fs.readdir(dir, { withFileTypes: true }))
+      .filter((item) => item.isFile() && item.name.toLowerCase().endsWith('.md'))
+      .map((item) => item.name)
+      .sort();
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  return names.map((name) => ({ path: `content/articles/${name}` }));
+}
+
+export { DiagnosticCollector, getValidationRules, mapErrorToRule };
