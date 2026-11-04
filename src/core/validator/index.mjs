@@ -155,3 +155,222 @@ export function validateFilenameVariant(filename, { limits = {}, filenamePolicy 
  * Validate a single document (raw text plus its repository path).
  * Options: { rules, schema, seenSlugs, seenIds, requireFrontmatter }.
  */
+export function validateDocument({
+  path: filePath = '<input>',
+  text,
+  rules = null,
+  schema = null,
+  seenSlugs = null,
+  seenIds = null,
+  requireFrontmatter = false,
+} = {}) {
+  const config = rules ?? getValidationRules();
+  const limits = config.limits ?? {};
+  const collector = new DiagnosticCollector({ rules: config });
+  const safePath = (() => {
+    try {
+      return assertSafeRelativePath(filePath, 'path');
+    } catch (error) {
+      collector.addFromError(error, { path: filePath });
+      return filePath;
+    }
+  })();
+
+  if (typeof text !== 'string') {
+    collector.add({
+      ruleId: 'VAL-EMPTY-FILE',
+      path: safePath,
+      message: 'Document content must be a string',
+    });
+    return collector;
+  }
+
+  const byteLength = Buffer.byteLength(text, 'utf8');
+  if (text.replace(/^\uFEFF/, '').trim() === '') {
+    collector.add({
+      ruleId: 'VAL-EMPTY-FILE',
+      path: safePath,
+      details: { bytes: byteLength },
+    });
+  }
+  const maxBytes = limits.maxFileBytes ?? 1048576;
+  const maxChars = limits.maxFileChars ?? 1000000;
+  if (byteLength > maxBytes || text.length > maxChars) {
+    collector.add({
+      ruleId: 'VAL-OVERSIZED-DOCUMENT',
+      path: safePath,
+      message: `Document is ${byteLength} bytes / ${text.length} characters (limit ${maxBytes} bytes / ${maxChars} characters)`,
+      details: { bytes: byteLength, characters: text.length, maxBytes, maxChars },
+    });
+  }
+
+  // Filename variant checks
+  const name = path.basename(safePath.replace(/\\/g, '/'));
+  for (const issue of validateFilenameVariant(name, {
+    limits,
+    filenamePolicy: { delimiter: '--', ...(config.filenamePolicy ?? {}) },
+  }).issues) {
+    collector.add({ ...issue, path: safePath });
+  }
+
+  // Frontmatter + body parsing
+  let parsed;
+  try {
+    parsed = splitFrontmatter(text);
+  } catch (error) {
+    collector.addFromError(error, { path: safePath });
+    return collector;
+  }
+  if (requireFrontmatter && !parsed.hasFrontmatter) {
+    collector.add({
+      ruleId: 'VAL-INVALID-FRONTMATTER',
+      path: safePath,
+      line: 1,
+      message: 'Frontmatter block is required',
+    });
+  }
+  const { frontmatter, body } = parsed;
+
+  // Required title / source fields
+  const title = frontmatter.title ?? (() => {
+    try {
+      return parseCorpusFilename(name, schema).title;
+    } catch {
+      return '';
+    }
+  })();
+  const source = frontmatter.source ?? (() => {
+    try {
+      return parseCorpusFilename(name, schema).source;
+    } catch {
+      return '';
+    }
+  })();
+  if (typeof title !== 'string' || title.trim() === '') {
+    collector.add({ ruleId: 'VAL-MISSING-TITLE', path: safePath, line: 2 });
+  }
+  if (typeof source !== 'string' || source.trim() === '') {
+    collector.add({ ruleId: 'VAL-MISSING-SOURCE', path: safePath, line: 2 });
+  }
+
+  // Date / year validation (frontmatter date takes precedence over year)
+  const dateValue = frontmatter.date ?? frontmatter.year ?? (() => {
+    try {
+      return parseCorpusFilename(name, schema).year;
+    } catch {
+      return null;
+    }
+  })();
+  if (dateValue !== null && dateValue !== undefined && dateValue !== '') {
+    const check = validateDate(dateValue, limits);
+    if (!check.valid) {
+      collector.add({
+        ruleId: 'VAL-INVALID-DATE',
+        path: safePath,
+        line: 2,
+        message: check.error,
+        details: { value: dateValue },
+      });
+    }
+  }
+
+  // Slug uniqueness and length boundary
+  if (typeof title === 'string' && title.trim() !== '') {
+    const slug = slugifyTitle(title);
+    const maxSlug = limits.maxSlugLength ?? 200;
+    if (slug === '') {
+      collector.add({
+        ruleId: 'VAL-MISSING-TITLE',
+        path: safePath,
+        message: 'Title has no alphanumeric or CJK characters',
+      });
+    } else if (slug.length > maxSlug) {
+      collector.add({
+        ruleId: 'VAL-MALFORMED-FILENAME',
+        path: safePath,
+        message: `Normalized title slug exceeds ${maxSlug} characters`,
+      });
+    } else if (seenSlugs) {
+      if (seenSlugs.has(slug)) {
+        collector.add({
+          ruleId: 'VAL-DUPLICATE-SLUG',
+          path: safePath,
+          details: { slug, conflictWith: seenSlugs.get(slug) },
+        });
+      } else {
+        seenSlugs.set(slug, safePath);
+      }
+    }
+  }
+
+  // Stable ID uniqueness
+  if (frontmatter.id !== undefined) {
+    const id = String(frontmatter.id);
+    if (seenIds) {
+      if (seenIds.has(id)) {
+        collector.add({
+          ruleId: 'VAL-DUPLICATE-ID',
+          path: safePath,
+          details: { id, conflictWith: seenIds.get(id) },
+        });
+      } else {
+        seenIds.set(id, safePath);
+      }
+    }
+  }
+
+  // Schema constraints on frontmatter fields (unknown keys mapped to VAL-UNKNOWN-FIELD)
+  if (parsed.hasFrontmatter) {
+    let spec = schema;
+    if (!spec) {
+      try {
+        spec = getCachedSchema();
+      } catch (error) {
+        collector.addFromError(error, { path: safePath, ruleId: 'VAL-INVALID-SCHEMA' });
+      }
+    }
+    if (spec) {
+      try {
+        validateMetadata(frontmatter, spec);
+      } catch (error) {
+        collector.addFromError(error, {
+          path: safePath,
+          ruleId: error.code === ERROR_CODES.INVALID_METADATA && /^Unknown metadata field/.test(error.message)
+            ? 'VAL-UNKNOWN-FIELD'
+            : 'VAL-INVALID-METADATA',
+        });
+      }
+    }
+  }
+
+  // Link safety on both body and frontmatter string values
+  const linkPolicy = {
+    maxLinkLength: limits.maxLinkLength,
+    ...(config.linkPolicy ?? {}),
+  };
+  const linkSources = [
+    { text: body, offset: text.indexOf(body) },
+    ...Object.entries(frontmatter)
+      .filter(([, value]) => typeof value === 'string')
+      .map(([key, value]) => ({ text: value, offset: 0, field: key })),
+  ];
+  for (const sourceText of linkSources) {
+    for (const finding of checkDocumentLinks(sourceText.text, linkPolicy)) {
+      collector.add({
+        ruleId: 'VAL-UNSAFE-LINK',
+        path: safePath,
+        line: sourceText.text === body ? finding.line : 2,
+        message: `Unsafe link (${finding.reason}): ${finding.url}`,
+        details: {
+          url: finding.url,
+          reason: finding.reason,
+          ...(finding.protocol ? { protocol: finding.protocol } : {}),
+          ...(finding.host ? { host: finding.host } : {}),
+          ...(sourceText.field ? { field: sourceText.field } : {}),
+        },
+      });
+    }
+  }
+
+  return collector;
+}
