@@ -374,3 +374,47 @@ export function validateDocument({
 
   return collector;
 }
+
+/**
+ * Validate a set of documents from disk or provided in memory.
+ * Options: { rules, schema, requireFrontmatter, baseDir }.
+ */
+export async function validateDocuments(documents, options = {}) {
+  const config = options.rules ?? getValidationRules();
+  const collector = new DiagnosticCollector({ rules: config });
+  const seenSlugs = new Map();
+  const seenIds = new Map();
+  const baseDir = options.baseDir ?? process.cwd();
+  const input = documents ?? (await collectManagedArticles(baseDir));
+
+  for (const item of input) {
+    let filePath = item.path;
+    let text = item.text;
+    try {
+      filePath = assertSafeRelativePath(filePath, 'path');
+    } catch (error) {
+      collector.addFromError(error, { path: filePath });
+      continue;
+    }
+    if (text === undefined) {
+      const target = path.join(baseDir, ...filePath.split('/'));
+      try {
+        text = await fs.readFile(target, 'utf8');
+      } catch (error) {
+        collector.addFromError(error, { path: filePath, ruleId: error.code === 'ENOENT' || error.code === 'EISDIR' ? 'VAL-MISSING-FILE' : undefined });
+        continue;
+      }
+    }
+    const single = validateDocument({
+      path: filePath,
+      text,
+      rules: config,
+      schema: options.schema ?? null,
+      seenSlugs,
+      seenIds,
+      requireFrontmatter: options.requireFrontmatter ?? false,
+    });
+    collector.diagnostics.push(...single.diagnostics);
+  }
+  return collector;
+}
