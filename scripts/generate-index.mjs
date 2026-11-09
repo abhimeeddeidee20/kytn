@@ -37,3 +37,21 @@ export function parseIndexArgs(argv) {
   }
   return options;
 }
+
+async function main() {
+  const options = parseIndexArgs(process.argv.slice(2));
+  if (options.help) {
+    process.stdout.write(
+      'Usage: node scripts/generate-index.mjs [--root <dir>] [--force] [--dry-run] [--catalog <path>] [--cache <path>]\n',
+    );
+    return 0;
+  }
+  const result = await generateCatalog(options);
+  const { stats } = result;
+  process.stdout.write(
+    `Catalog: ${stats.total} entries (reused ${stats.reused}, rebuilt ${stats.rebuilt}, ` +
+    `added ${stats.added}, changed ${stats.changed}, removed ${stats.removed}); ` +
+    `${result.catalog.duplicate_groups.length} duplicate group(s).${options.dryRun ? ' [dry-run]' : ''}\n`,
+  );
+  return 0;
+}
