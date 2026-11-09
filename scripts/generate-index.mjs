@@ -11,3 +11,29 @@ import { generateCatalog } from '../src/core/catalog/index.mjs';
 import { InventoryError, ERROR_CODES } from './lib/errors.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const defaultRoot = path.resolve(here, '..');
+
+export function parseIndexArgs(argv) {
+  const options = { root: defaultRoot, force: false, dryRun: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--force') {
+      options.force = true;
+    } else if (arg === '--dry-run') {
+      options.dryRun = true;
+    } else if (arg === '--catalog' || arg === '--cache' || arg === '--root') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('--')) {
+        throw new InventoryError(ERROR_CODES.INVALID_INPUT, `${arg} requires a path`);
+      }
+      const key = arg === '--catalog' ? 'catalogPath' : arg === '--cache' ? 'cachePath' : 'root';
+      options[key] = arg === '--root' ? path.resolve(value) : value;
+      i += 1;
+    } else if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else {
+      throw new InventoryError(ERROR_CODES.INVALID_INPUT, `Unknown argument: ${arg}`, { arg });
+    }
+  }
+  return options;
+}
