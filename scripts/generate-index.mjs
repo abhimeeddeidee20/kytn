@@ -55,3 +55,12 @@ async function main() {
   );
   return 0;
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    process.stderr.write(`Index generation failed: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
