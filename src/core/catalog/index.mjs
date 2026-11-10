@@ -320,3 +320,80 @@ export function buildCatalog(documents, options = {}) {
     },
   };
 }
+
+function countBy(entries, keyFn) {
+  const counts = new Map();
+  for (const entry of entries) {
+    const key = keyFn(entry);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Object.fromEntries([...counts].sort((a, b) => a[0].localeCompare(b[0], 'en')));
+}
+
+/** Render a catalog as deterministic JSON text. */
+export function renderCatalog(catalog) {
+  return `${stableStringify(catalog)}\n`;
+}
+
+/**
+ * Build a catalog from an articles directory on disk, persisting both the
+ * catalog JSON and the hash cache when output paths are provided.
+ */
+export async function generateCatalog(options = {}) {
+  const rootDir = options.rootDir ?? process.cwd();
+  const articlesDir = path.resolve(rootDir, options.articlesDir ?? 'content/articles');
+  const catalogPath = options.catalogPath
+    ? path.resolve(rootDir, options.catalogPath)
+    : path.resolve(rootDir, DEFAULT_CATALOG_PATH);
+  const cachePath = options.cachePath
+    ? path.resolve(rootDir, options.cachePath)
+    : path.resolve(rootDir, DEFAULT_INDEX_CACHE_PATH);
+  const force = options.force === true;
+
+  let stat;
+  try {
+    stat = await fs.stat(articlesDir);
+  } catch (error) {
+    throw new InventoryError(
+      ERROR_CODES.SOURCE_MISSING,
+      `Articles directory not found: ${articlesDir}`,
+      { path: articlesDir, cause: error.code },
+    );
+  }
+  if (!stat.isDirectory()) {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, `Not a directory: ${articlesDir}`);
+  }
+
+  const names = (await fs.readdir(articlesDir)).filter((name) => name.toLowerCase().endsWith('.md')).sort();
+  const documents = [];
+  for (const name of names) {
+    const relativePath = `${(options.articlesDir ?? 'content/articles').replace(/\\/g, '/').replace(/\/+$/, '')}/${name}`;
+    const text = await fs.readFile(path.join(articlesDir, name), 'utf8');
+    documents.push({ path: relativePath, text });
+  }
+
+  let manifestByPath = null;
+  const manifestPath = path.resolve(rootDir, options.manifestPath ?? 'config/manifest.json');
+  try {
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    if (Array.isArray(manifest.entries)) {
+      manifestByPath = new Map(manifest.entries.map((entry) => [entry.new_path, entry]));
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_MANIFEST,
+        `Cannot read manifest at ${manifestPath}: ${error.message}`,
+      );
+    }
+  }
+
+  const existingCache = force ? createEmptyCache() : await loadCache(cachePath);
+  const result = buildCatalog(documents, { cache: existingCache, manifestByPath });
+  if (options.dryRun !== true) {
+    await fs.mkdir(path.dirname(catalogPath), { recursive: true });
+    await fs.writeFile(catalogPath, renderCatalog(result.catalog), 'utf8');
+    await saveCache(cachePath, result.cache);
+  }
+  return { ...result, catalogPath, cachePath };
+}
