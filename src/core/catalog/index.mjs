@@ -167,3 +167,61 @@ export function indexDocument({
     content_hash: sha256Text(text),
   };
 }
+
+/**
+ * Group catalog entries by duplicate kind:
+ *   - slug: same normalized title slug
+ *   - content: identical body SHA-256
+ *   - source: identical normalized source tag
+ * Groups are deterministic and sorted by key, then member path.
+ */
+export function detectDuplicateGroups(entries, { includeSource = true } = {}) {
+  if (!Array.isArray(entries)) {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'entries must be an array');
+  }
+  const builders = new Map([
+    ['slug', new Map()],
+    ['content', new Map()],
+  ]);
+  if (includeSource) builders.set('source', new Map());
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') {
+      throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Each catalog entry must be an object');
+    }
+    const candidates = [
+      ['slug', entry.slug],
+      ['content', entry.sha256],
+      ...(includeSource ? [['source', entry.source_key ?? entry.source]] : []),
+    ];
+    for (const [kind, key] of candidates) {
+      if (typeof key !== 'string' || key === '') continue;
+      const map = builders.get(kind);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(entry.id ?? entry.path);
+    }
+  }
+
+  const groups = [];
+  for (const [kind, map] of builders) {
+    for (const [key, members] of map) {
+      if (members.length < 2) continue;
+      groups.push({
+        kind,
+        key,
+        count: members.length,
+        members: [...new Set(members)].sort((a, b) => String(a).localeCompare(String(b), 'en')),
+      });
+    }
+  }
+  groups.sort((a, b) =>
+    a.kind.localeCompare(b.kind, 'en') || a.key.localeCompare(b.key, 'en'),
+  );
+  return groups;
+}
+
+/**
+ * Build the complete catalog from in-memory normalized documents.
+ * Uses the prior cache to reuse unchanged index records and reports rebuild
+ * statistics in `meta`.
+ */
