@@ -27,3 +27,52 @@ export function createEmptyCache() {
  * Validate a cache object's shape and every entry's digest/size.
  * Throws InventoryError(INVALID_CACHE) on malformed input.
  */
+export function assertCache(cache) {
+  if (!cache || typeof cache !== 'object' || Array.isArray(cache)) {
+    throw new InventoryError(ERROR_CODES.INVALID_CACHE, 'Cache must be an object');
+  }
+  if (cache.version !== CACHE_VERSION) {
+    throw new InventoryError(
+      ERROR_CODES.INVALID_CACHE,
+      `Unsupported cache version: ${cache.version}`,
+      { version: cache.version, expected: CACHE_VERSION },
+    );
+  }
+  if (!cache.entries || typeof cache.entries !== 'object' || Array.isArray(cache.entries)) {
+    throw new InventoryError(ERROR_CODES.INVALID_CACHE, 'Cache entries must be an object');
+  }
+  for (const [filePath, entry] of Object.entries(cache.entries)) {
+    assertSafeRelativePath(filePath, 'cache entry path');
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new InventoryError(ERROR_CODES.INVALID_CACHE, `Invalid cache entry: ${filePath}`, { path: filePath });
+    }
+    if (typeof entry.sha256 !== 'string' || !SHA256_RE.test(entry.sha256)) {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_CACHE,
+        `Invalid sha256 digest for cached file: ${filePath}`,
+        { path: filePath },
+      );
+    }
+    if (!Number.isInteger(entry.bytes) || entry.bytes < 0) {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_CACHE,
+        `Invalid byte length for cached file: ${filePath}`,
+        { path: filePath },
+      );
+    }
+  }
+  return cache;
+}
+
+/** Compute the canonical content hash used as the cache key value. */
+export function computeContentHash(text) {
+  if (typeof text !== 'string') {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Content must be a string to hash');
+  }
+  return {
+    sha256: sha256Text(text),
+    bytes: Buffer.byteLength(text, 'utf8'),
+  };
+}
+
+/** Build a single cache entry from a content hash. */
