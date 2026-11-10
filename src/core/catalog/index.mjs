@@ -225,3 +225,98 @@ export function detectDuplicateGroups(entries, { includeSource = true } = {}) {
  * Uses the prior cache to reuse unchanged index records and reports rebuild
  * statistics in `meta`.
  */
+export function buildCatalog(documents, options = {}) {
+  if (!Array.isArray(documents)) {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'documents must be an array');
+  }
+  const cache = options.cache ?? createEmptyCache();
+  assertCache(cache);
+  const limits = { ...(getValidationRules().limits ?? {}), ...(options.limits ?? {}) };
+  const manifestByPath = options.manifestByPath instanceof Map ? options.manifestByPath : null;
+
+  const files = documents.map((doc) => {
+    if (!doc || typeof doc !== 'object') {
+      throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Each document must be an object');
+    }
+    const safePath = assertSafeRelativePath(doc.path, 'path');
+    if (typeof doc.text !== 'string') {
+      throw new InventoryError(ERROR_CODES.INVALID_INPUT, `Document text must be a string: ${safePath}`);
+    }
+    return { path: safePath, ...computeContentHash(doc.text) };
+  });
+  const diff = diffCache(cache, files);
+  const docByPath = new Map(files.map((file) => [file.path, file]));
+  const changedSet = new Set([...diff.added, ...diff.changed]);
+  const reused = new Map();
+  let reusedCount = 0;
+
+  for (const filePath of diff.unchanged) {
+    if (cache.entries[filePath]?.record) {
+      reused.set(filePath, cache.entries[filePath].record);
+      reusedCount += 1;
+    }
+  }
+
+  const entries = [];
+  const usedSlugs = new Set();
+  for (const record of reused.values()) {
+    if (record.slug) usedSlugs.add(record.slug);
+  }
+  const orderedPaths = [...diff.unchanged, ...diff.added, ...diff.changed]
+    .sort((a, b) => a.localeCompare(b, 'en'));
+
+  for (const filePath of orderedPaths) {
+    let record;
+    if (reused.has(filePath)) {
+      record = { ...reused.get(filePath) };
+    } else {
+      const doc = documents.find((item) => assertSafeRelativePath(item.path, 'path') === filePath);
+      record = indexDocument({
+        path: filePath,
+        text: doc.text,
+        manifestByPath,
+        limits,
+        usedSlugs: options.reuseSlugs ? null : usedSlugs,
+      });
+    }
+    entries.push(record);
+  }
+
+  entries.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+  const duplicateGroups = detectDuplicateGroups(entries, {
+    includeSource: options.includeSourceGroups !== false,
+  });
+  const nextCache = createEmptyCache();
+  for (const entry of entries) {
+    const file = docByPath.get(entry.path);
+    const { path: _ignored, ...record } = entry;
+    nextCache.entries[entry.path] = {
+      sha256: file.sha256,
+      bytes: file.bytes,
+      record,
+    };
+  }
+
+  return {
+    catalog: {
+      version: CATALOG_VERSION,
+      generated_by: 'scripts/generate-index.mjs',
+      count: entries.length,
+      by_year: countBy(entries, (entry) => (entry.year === null ? 'unknown' : String(entry.year))),
+      by_source: countBy(entries, (entry) => entry.source || '(none)'),
+      duplicate_groups: duplicateGroups,
+      entries,
+    },
+    cache: assertCache(nextCache),
+    stats: {
+      total: entries.length,
+      unchanged: diff.unchanged.length,
+      added: diff.added.length,
+      changed: diff.changed.length,
+      removed: diff.removed.length,
+      reused: reusedCount,
+      rebuilt: changedSet.size,
+      incremental: diff.unchanged.length > 0 && reusedCount > 0,
+    },
+  };
+}
