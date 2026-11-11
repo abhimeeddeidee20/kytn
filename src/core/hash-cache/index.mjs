@@ -76,3 +76,48 @@ export function computeContentHash(text) {
 }
 
 /** Build a single cache entry from a content hash. */
+export function createCacheEntry({ sha256, bytes }) {
+  if (typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) {
+    throw new InventoryError(ERROR_CODES.INVALID_CACHE, 'Invalid sha256 digest for cache entry');
+  }
+  if (!Number.isInteger(bytes) || bytes < 0) {
+    throw new InventoryError(ERROR_CODES.INVALID_CACHE, 'Invalid byte length for cache entry');
+  }
+  return { sha256, bytes };
+}
+
+/** Deterministic JSON serialization with recursively sorted object keys. */
+export function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(value).sort((a, b) => a.localeCompare(b, 'en'));
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+}
+
+/** Load a cache from disk; a missing file yields an empty cache. */
+export async function loadCache(filePath) {
+  if (typeof filePath !== 'string' || filePath.trim() === '') {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Cache path must be a non-empty string');
+  }
+  let text;
+  try {
+    text = await fs.readFile(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return createEmptyCache();
+    if (error.code === 'EISDIR') {
+      throw new InventoryError(ERROR_CODES.INVALID_CACHE, `Cache path is a directory: ${filePath}`);
+    }
+    throw error;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (cause) {
+    throw new InventoryError(
+      ERROR_CODES.INVALID_CACHE,
+      `Cache is not valid JSON at ${filePath}: ${cause.message}`,
+      { path: filePath },
+    );
+  }
+  return assertCache(parsed);
+}
