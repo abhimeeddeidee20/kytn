@@ -121,3 +121,26 @@ export async function loadCache(filePath) {
   }
   return assertCache(parsed);
 }
+
+/** Persist a validated cache with deterministic ordering. */
+export async function saveCache(filePath, cache) {
+  if (typeof filePath !== 'string' || filePath.trim() === '') {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Cache path must be a non-empty string');
+  }
+  assertCache(cache);
+  const ordered = createEmptyCache();
+  for (const key of Object.keys(cache.entries).sort((a, b) => a.localeCompare(b, 'en'))) {
+    ordered.entries[key] = createCacheEntry(cache.entries[key]);
+  }
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, `${stableStringify(ordered)}\n`, 'utf8');
+  return Object.keys(ordered.entries).length;
+}
+
+/**
+ * Compare cached file hashes against the current set of files.
+ *
+ * @param {object} cache Validated cache object
+ * @param {Array<{path: string, sha256: string, bytes: number}>} files Current files
+ * @returns {{unchanged: string[], added: string[], changed: string[], removed: string[], stale: string[]}}
+ */
