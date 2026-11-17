@@ -144,3 +144,59 @@ export async function saveCache(filePath, cache) {
  * @param {Array<{path: string, sha256: string, bytes: number}>} files Current files
  * @returns {{unchanged: string[], added: string[], changed: string[], removed: string[], stale: string[]}}
  */
+export function diffCache(cache, files) {
+  assertCache(cache);
+  if (!Array.isArray(files)) {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'files must be an array');
+  }
+  const current = new Map();
+  for (const file of files) {
+    if (!file || typeof file !== 'object') {
+      throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Each file must be an object');
+    }
+    const safePath = assertSafeRelativePath(file.path, 'file.path');
+    if (current.has(safePath)) {
+      throw new InventoryError(ERROR_CODES.TARGET_CONFLICT, `Duplicate file path: ${safePath}`, { path: safePath });
+    }
+    const entry = createCacheEntry(file);
+    current.set(safePath, entry);
+  }
+
+  const unchanged = [];
+  const added = [];
+  const changed = [];
+  const stale = [];
+  for (const [filePath, entry] of current) {
+    const cached = cache.entries[filePath];
+    if (!cached) {
+      added.push(filePath);
+    } else if (cached.sha256 !== entry.sha256 || cached.bytes !== entry.bytes) {
+      changed.push(filePath);
+    } else {
+      unchanged.push(filePath);
+    }
+  }
+  const removed = Object.keys(cache.entries)
+    .filter((filePath) => !current.has(filePath))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  for (const filePath of removed) stale.push(filePath);
+
+  const byPath = (a, b) => a.localeCompare(b, 'en');
+  return {
+    unchanged: unchanged.sort(byPath),
+    added: added.sort(byPath),
+    changed: changed.sort(byPath),
+    removed,
+    stale,
+  };
+}
+
+/** Build a fresh cache object from the current file hashes. */
+export function createCacheFromFiles(files) {
+  const cache = createEmptyCache();
+  for (const file of files) {
+    const safePath = assertSafeRelativePath(file.path, 'file.path');
+    cache.entries[safePath] = createCacheEntry(file);
+  }
+  return assertCache(cache);
+}
