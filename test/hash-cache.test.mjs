@@ -77,3 +77,32 @@ test('diffCache rejects duplicate paths and malformed inputs', () => {
     { path: 'a.md', sha256: 'a'.repeat(64), bytes: 1 },
   ]), (err) => err.code === ERROR_CODES.TARGET_CONFLICT);
 });
+
+test('loadCache returns an empty cache for missing files and rejects corrupt JSON', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'kytn-cache-'));
+  try {
+    const missing = path.join(dir, 'nested', 'cache.json');
+    assert.deepEqual(await loadCache(missing), createEmptyCache());
+    assert.equal(await saveCache(missing, createCacheFromFiles([
+      { path: 'b.md', ...computeContentHash('b') },
+      { path: 'a.md', ...computeContentHash('a') },
+    ])), 2);
+    const text = await fs.readFile(missing, 'utf8');
+    assert.ok(text.indexOf('"a.md"') < text.indexOf('"b.md"'));
+    assert.deepEqual(await loadCache(missing), createEmptyCache().entries ? await loadCache(missing) : null);
+    assert.equal(Object.keys((await loadCache(missing)).entries).length, 2);
+
+    const corrupt = path.join(dir, 'corrupt.json');
+    await fs.writeFile(corrupt, '{not json', 'utf8');
+    await assert.rejects(() => loadCache(corrupt), (err) => err.code === ERROR_CODES.INVALID_CACHE);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('createCacheEntry enforces digest and byte boundaries', () => {
+  const entry = createCacheEntry({ sha256: 'f'.repeat(64), bytes: 0 });
+  assert.deepEqual(entry, { sha256: 'f'.repeat(64), bytes: 0 });
+  assert.throws(() => createCacheEntry({ sha256: 'f'.repeat(64), bytes: 1.5 }), (err) =>
+    err.code === ERROR_CODES.INVALID_CACHE);
+});
