@@ -68,3 +68,12 @@ test('diffCache classifies added, changed, unchanged and removed files', () => {
   assert.deepEqual(diff.removed, ['content/articles/old.md']);
   assert.deepEqual(diff.stale, ['content/articles/old.md']);
 });
+
+test('diffCache rejects duplicate paths and malformed inputs', () => {
+  const cache = createEmptyCache();
+  assert.throws(() => diffCache(cache, null), (err) => err.code === ERROR_CODES.INVALID_INPUT);
+  assert.throws(() => diffCache(cache, [
+    { path: 'a.md', sha256: 'a'.repeat(64), bytes: 1 },
+    { path: 'a.md', sha256: 'a'.repeat(64), bytes: 1 },
+  ]), (err) => err.code === ERROR_CODES.TARGET_CONFLICT);
+});
