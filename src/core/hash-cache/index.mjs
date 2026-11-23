@@ -42,7 +42,15 @@ export function assertCache(cache) {
     throw new InventoryError(ERROR_CODES.INVALID_CACHE, 'Cache entries must be an object');
   }
   for (const [filePath, entry] of Object.entries(cache.entries)) {
-    assertSafeRelativePath(filePath, 'cache entry path');
+    try {
+      assertSafeRelativePath(filePath, 'cache entry path');
+    } catch (error) {
+      throw new InventoryError(
+        ERROR_CODES.INVALID_CACHE,
+        `Unsafe cache entry path: ${filePath}`,
+        { path: filePath, cause: error.code },
+      );
+    }
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new InventoryError(ERROR_CODES.INVALID_CACHE, `Invalid cache entry: ${filePath}`, { path: filePath });
     }
