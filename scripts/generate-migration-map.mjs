@@ -13,6 +13,7 @@ import { parseArticleFilename } from './lib/ids.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const defaultRoot = path.resolve(here, '..');
+export const MIGRATION_MAP_PATH = 'docs/migration-map.md';
 
 function escapeCell(value) {
   return String(value).replace(/\|/g, '\\|');
