@@ -64,3 +64,26 @@ follow semantic versioning; dates use ISO `YYYY-MM-DD`. The current release is
 - Added `scripts/generate-index.mjs` with `npm run index` and
   `npm run index:dry-run`.
 
+## [0.3.0] - 2026-12-10 — Validation and diagnostics pipeline
+
+**Theme:** 核心校验与诊断
+
+- Added `config/validation-rules.json` with limits, link policy, filename
+  policy, and 17 actionable `VAL-*` rules.
+- Added `src/core/diagnostics/index.mjs` for rule loading, error-code to
+  rule-ID mapping, diagnostic creation, deduplication, and readable reports.
+- Added `src/core/validator/links.mjs` covering inline, reference, image, and
+  autolinks with protocol/control-character/host checks.
+- Added `src/core/validator/index.mjs` for file boundaries, filename variants,
+  frontmatter, required fields, dates, slug uniqueness, and link safety.
+
+## [0.2.0] - 2026-12-10 — Reader, parser, and metadata normalization
+
+**Theme:** 核心模块拆分与规范化
+
+- Added `config/content-schema.json` (draft 2020-12) describing canonical
+  frontmatter and the three filename pattern families.
+- Split `src/core/reader/`, `src/core/parser/`, and `src/core/metadata/` with
+  strict path validation, BOM/encoding handling, NFKC normalization, tag
+  normalization, and YAML-safe frontmatter serialization.
+
