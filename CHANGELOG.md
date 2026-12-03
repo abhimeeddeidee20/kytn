@@ -24,3 +24,16 @@ follow semantic versioning; dates use ISO `YYYY-MM-DD`. The current release is
   by the published docs.
 - Bumped `package.json` version to `0.7.0` to match the changelog.
 
+## [0.6.0] - 2026-12-10 — Unit tests and boundary fixtures
+
+**Theme:** 单元测试与边界用例
+
+- Added `test/hash-cache.test.mjs`, `test/ids.test.mjs`,
+  `test/manifest.test.mjs`, and `test/migration.test.mjs` (21 passing tests).
+- Added corpus fixtures under `tests/fixtures/valid/`, `invalid/`, and
+  `edge-cases/` plus `tests/fixtures/edge-cases/README.md`.
+- Covered filename families (`year-space`, `year-compact`, `no-year`),
+  multi-delimiter and uppercase `.MD` variants, unsafe links, invalid dates,
+  unclosed frontmatter, duplicate slugs, unknown fields, and empty documents.
+- Added `npm test`, `npm run test:coverage`, and `npm run test:ci` scripts.
+
