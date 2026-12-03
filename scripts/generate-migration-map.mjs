@@ -2,6 +2,8 @@
 /**
  * Generate docs/migration-map.md from config/manifest.json.
  * Keeps the human-readable old-to-new path table in sync with the manifest.
+ *
+ * Usage: node scripts/generate-migration-map.mjs
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
