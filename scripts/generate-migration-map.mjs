@@ -23,7 +23,9 @@ export function renderMigrationMap(manifest) {
   const lines = [
     '# Migration Map',
     '',
-    `This file is generated from \`${MANIFEST_PATH}\` (manifest v${manifest.version}).`,
+    `This file is generated from \`${MANIFEST_PATH}\` (manifest v${manifest.version})`,
+    `by \`node scripts/generate-migration-map.mjs\`. Do not edit the table by hand.`,
+    '',
     `It records the old-to-new path mapping for all ${manifest.count} baseline articles.`,
     '',
     '| ID | Old Root Path | New Path | Title | Source | SHA-256 (first 12) |',
