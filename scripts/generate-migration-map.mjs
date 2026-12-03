@@ -74,7 +74,7 @@ async function main(rootDir = defaultRoot) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const count = await main();
-  process.stdout.write(`Wrote docs/migration-map.md with ${count} mappings.\n`);
+  process.stdout.write(`Wrote ${MIGRATION_MAP_PATH} with ${count} mappings.\n`);
 }
 
 export { main, MANIFEST_VERSION };
