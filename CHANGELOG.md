@@ -87,3 +87,23 @@ follow semantic versioning; dates use ISO `YYYY-MM-DD`. The current release is
   strict path validation, BOM/encoding handling, NFKC normalization, tag
   normalization, and YAML-safe frontmatter serialization.
 
+## [0.1.0] - 2026-12-10 — Baseline inventory and stable-ID migration
+
+**Theme:** 基线迁移
+
+- Added `scripts/inventory-content.mjs`, `scripts/lib/ids.mjs`,
+  `scripts/lib/manifest.mjs`, `scripts/lib/migration.mjs`, and
+  `scripts/generate-migration-map.mjs`.
+- Migrated 500 root-level Markdown articles into `content/articles/` with
+  NFKC-normalized SHA-256-derived stable IDs.
+- Added `config/manifest.json` (v1) and the generated 500-row
+  `docs/migration-map.md`.
+
+[Unreleased]: #changelog
+[0.7.0]: #070---2026-12-10--documentation-and-release-guidance
+[0.6.0]: #060---2026-12-10--unit-tests-and-boundary-fixtures
+[0.5.0]: #050---2026-12-10--cli-ergonomics-and-error-hardenings
+[0.4.0]: #040---2026-12-10--catalog-index-and-hash-cache
+[0.3.0]: #030---2026-12-10--validation-and-diagnostics-pipeline
+[0.2.0]: #020---2026-12-10--reader-parser-and-metadata-normalization
+[0.1.0]: #010---2026-12-10--baseline-inventory-and-stable-id-migration
