@@ -37,3 +37,30 @@ follow semantic versioning; dates use ISO `YYYY-MM-DD`. The current release is
   unclosed frontmatter, duplicate slugs, unknown fields, and empty documents.
 - Added `npm test`, `npm run test:coverage`, and `npm run test:ci` scripts.
 
+## [0.5.0] - 2026-12-10 — CLI ergonomics and error hardenings
+
+**Theme:** 错误处理与命令行校验
+
+- Introduced typed `InventoryError` and the `ERROR_CODES` catalog in
+  `scripts/lib/errors.mjs` (13 machine-readable codes including `INVALID_CACHE`
+  and `UNSAFE_PATH`).
+- Added `parseArgs` / `parseIndexArgs` with `--dry-run`, `--verify`, `--force`,
+  `--root`, `--catalog`, `--cache`, and `--help`, rejecting unknown or
+  conflicting flags.
+- Strengthened path containment checks against traversal, absolute prefixes,
+  and reserved Windows device names.
+- Added non-zero exit codes and actionable stderr messages for all CLIs.
+
+## [0.4.0] - 2026-12-10 — Catalog index and hash cache
+
+**Theme:** 结构优化与增量索引
+
+- Added `src/core/catalog/index.mjs`: stable slug generation with deterministic
+  collision disambiguation, date/year extraction, duplicate group detection,
+  and `generateCatalog` output.
+- Added `src/core/hash-cache/index.mjs`: versioned SHA-256 cache, schema
+  assertions, canonical `stableStringify`, `diffCache` (added/changed/unchanged/
+  removed), and metadata persistence/recovery.
+- Added `scripts/generate-index.mjs` with `npm run index` and
+  `npm run index:dry-run`.
+
