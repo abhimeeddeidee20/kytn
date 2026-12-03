@@ -65,7 +65,7 @@ async function main(rootDir = defaultRoot) {
   const outputDir = path.join(rootDir, 'docs');
   await fs.mkdir(outputDir, { recursive: true });
   await fs.writeFile(
-    path.join(outputDir, 'migration-map.md'),
+    path.join(outputDir, path.basename(MIGRATION_MAP_PATH)),
     renderMigrationMap(manifest),
     'utf8',
   );
