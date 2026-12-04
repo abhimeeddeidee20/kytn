@@ -46,3 +46,17 @@ Guidelines:
   byte-identical.
 - Validate all relative paths with `assertSafeRelativePath` before I/O.
 
+## Adding or changing validation rules
+
+1. Add the rule to `config/validation-rules.json` with `severity`, `category`,
+   `title`, `message`, and `remediation`.
+2. Implement the check in the appropriate `src/core/validator/` module and emit
+   the diagnostic via `createDiagnostic`.
+3. Add a fixture under `tests/fixtures/valid/`, `invalid/`, or `edge-cases/`,
+   plus unit tests asserting the exact `ruleId` and remediation.
+4. Update the diagnostic tables in `docs/usage.md` and
+   `docs/troubleshooting.md`, and note the change in `CHANGELOG.md`.
+
+To avoid committing a >1 MiB fixture, generate oversized documents in memory
+using `limits.maxFileBytes` (see `tests/fixtures/edge-cases/README.md`).
+
