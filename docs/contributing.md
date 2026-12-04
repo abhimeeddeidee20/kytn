@@ -60,3 +60,29 @@ Guidelines:
 To avoid committing a >1 MiB fixture, generate oversized documents in memory
 using `limits.maxFileBytes` (see `tests/fixtures/edge-cases/README.md`).
 
+## Updating the manifest or migration map
+
+- `config/manifest.json` is v1 and must stay in sync with
+  `content/articles/` (`npm run inventory:verify`).
+- After any manifest change, regenerate documentation with
+  `node scripts/generate-migration-map.mjs` and confirm the row count matches
+  `manifest.count`.
+- Stable IDs are derived from normalized `old_path`; never hand-edit an ID
+  without updating its `new_path`, title, and diagnostics references.
+
+## Documentation and changelog requirements
+
+Every user-visible change should update the matching docs:
+
+| Change | Docs to update |
+| --- | --- |
+| New CLI flag or command | `README.md`, `docs/usage.md` |
+| New validation rule or limit | `docs/usage.md`, `docs/troubleshooting.md` |
+| New error code or failure mode | `docs/troubleshooting.md` |
+| New module or exported API | `docs/usage.md` |
+| Manifest or path changes | `docs/migration-map.md` (generated) |
+| Any release-worthy change | `CHANGELOG.md` under the current version and `package.json` version |
+
+`tests/unit/docs.test.mjs` verifies that documented commands, rules, error
+codes, and manifest IDs stay consistent with the repository configuration.
+
