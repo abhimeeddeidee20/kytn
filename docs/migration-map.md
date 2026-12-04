@@ -1,6 +1,8 @@
 # Migration Map
 
-This file is generated from `config/manifest.json` (manifest v1).
+This file is generated from `config/manifest.json` (manifest v1)
+by `node scripts/generate-migration-map.mjs`. Do not edit the table by hand.
+
 It records the old-to-new path mapping for all 500 baseline articles.
 
 | ID | Old Root Path | New Path | Title | Source | SHA-256 (first 12) |
