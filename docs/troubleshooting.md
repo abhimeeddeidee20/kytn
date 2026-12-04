@@ -61,3 +61,18 @@ violations still throw typed errors.
 4. If intentional, update that entry's `sha256` and `bytes` (computed over the
    body without frontmatter) and re-run `npm run inventory:verify`.
 
+### Migration refuses to overwrite an existing target
+
+`runInventory` fails with `TARGET_CONFLICT` when `content/articles/<id>.md`
+already exists with different content. Verify whether the target is a valid
+archived article; do not delete it blindly. Resolve the collision before
+re-running `npm run inventory`.
+
+### `npm run index:dry-run` fails or reports unexpected duplicate groups
+
+- Check `config/index-cache.json` for `INVALID_CACHE` and remove it to force a
+  clean rebuild; use `--force` to bypass reuse of cached records.
+- Duplicate groups are classified as `slug`, `content`, and `source`. A `source`
+  group is expected when many articles share a source tag; `slug` and `content`
+  groups usually indicate duplicate titles or identical bodies.
+
