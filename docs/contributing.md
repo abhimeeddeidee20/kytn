@@ -86,3 +86,20 @@ Every user-visible change should update the matching docs:
 `tests/unit/docs.test.mjs` verifies that documented commands, rules, error
 codes, and manifest IDs stay consistent with the repository configuration.
 
+## Pull request checklist
+
+- [ ] `npm test` passes, including new tests for the changed behavior.
+- [ ] `npm run test:coverage` meets the thresholds (70% lines / 50% branches / 70% functions).
+- [ ] `npm run index:dry-run` and `npm run inventory:verify` pass.
+- [ ] New error paths use `InventoryError` + `ERROR_CODES` or `VAL-*` diagnostics.
+- [ ] README, `docs/`, and `CHANGELOG.md` updated where relevant.
+- [ ] No generated cache (`config/index-cache.json`), large fixture, or
+      unrelated article content modified.
+- [ ] Commit messages and changelog dates follow ISO `YYYY-MM-DD`.
+
+## Release process
+
+1. Bump `version` in `package.json`.
+2. Consolidate the version section in `CHANGELOG.md` with the release date.
+3. Run `npm run test:ci` and `npm run inventory:verify`.
+4. Regenerate `docs/migration-map.md` if the manifest changed.
