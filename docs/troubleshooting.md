@@ -51,3 +51,13 @@ violations still throw typed errors.
 | `VAL-UNSAFE-LINK` | `javascript:`, `data:`, `file:`, `ftp:`, protocol-relative `//`, control/encoded chars, host on blocklist | Replace with an allowed `https://` URL or relative link; adjust `linkPolicy` only when the change is intentional |
 | `VAL-UNKNOWN-FIELD` | Frontmatter key absent from `content-schema.json` | Remove the key or add it to the schema with a type/pattern |
 
+## Symptom-based recipes
+
+### `npm run inventory:verify` reports checksum mismatches
+
+1. Inspect the issue lines: `[CHECKSUM_MISMATCH] ...` includes the affected path.
+2. Compare the file against `config/manifest.json`'s `sha256` and `bytes`.
+3. If the edit was unintended, restore the archived body so the SHA-256 matches.
+4. If intentional, update that entry's `sha256` and `bytes` (computed over the
+   body without frontmatter) and re-run `npm run inventory:verify`.
+
