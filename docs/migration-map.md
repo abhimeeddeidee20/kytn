@@ -5,6 +5,23 @@ by `node scripts/generate-migration-map.mjs`. Do not edit the table by hand.
 
 It records the old-to-new path mapping for all 500 baseline articles.
 
+## Columns
+
+- `ID`: stable `art-<12 hex>` identifier derived from the NFKC-normalized
+  lowercase `old_path` via SHA-256 (see `scripts/lib/ids.mjs`).
+- `Old Root Path`: original root-level `.md` filename recorded in `manifest.old_path`.
+- `New Path`: managed path under `content/articles/` recorded in `manifest.new_path`.
+- `Title` / `Source`: parsed from the final `--` delimiter of the old filename.
+- `SHA-256 (first 12)`: first 12 hex characters of the recorded body digest;
+  the full 64-character digest lives in `config/manifest.json`.
+
+## Lookup by ID or old path
+
+Use `indexById()` or `indexByOldPath()` from `scripts/lib/manifest.mjs` for
+programmatic lookups. Re-run the generator after any manifest change.
+
+## Baseline mappings
+
 | ID | Old Root Path | New Path | Title | Source | SHA-256 (first 12) |
 | --- | --- | --- | --- | --- | --- |
 | `art-0ef69ad22686` | `2026 年度科普排行榜福彩快3群--什邡财经.md` | `content/articles/art-0ef69ad22686.md` | 2026 年度科普排行榜福彩快3群 | 什邡财经 | `5bf4c38d6ada` |
