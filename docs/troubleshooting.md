@@ -76,3 +76,29 @@ re-running `npm run inventory`.
   group is expected when many articles share a source tag; `slug` and `content`
   groups usually indicate duplicate titles or identical bodies.
 
+### Coverage or CI gate fails
+
+Run the stages individually:
+
+```bash
+npm test
+npm run test:coverage
+npm run index:dry-run
+```
+
+`test:coverage` enforces 70% lines, 50% branches, and 70% functions across
+`src/core/**` and `scripts/**`. Add focused unit tests for the uncovered
+boundary or error path rather than lowering thresholds.
+
+### Garbled CJK text on Windows terminals
+
+The corpus and fixtures are UTF-8. `git config core.quotepath false` and an
+UTF-8 console (`chcp 65001`) make Chinese filenames readable in Git Bash and
+CMD. File hashing and validation always operate on UTF-8 bytes, independent of
+console encoding.
+
+## Still stuck?
+
+Include the exact command, the `[ERROR_CODE]` or `VAL-*` rule ID, the affected
+relative path, your Node.js version, and whether `npm run inventory:verify`
+passes when opening an issue.
