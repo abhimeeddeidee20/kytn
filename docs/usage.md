@@ -175,3 +175,44 @@ title. Year prefixes must be four digits within 1900–2100; full dates such as
 | `pattern` | enum | `year-space`, `year-compact`, `no-year` |
 | `tags` | string[] | unique, 1–64 chars each |
 
+### Diagnostic rules and error-code mapping
+
+Every diagnostic contains `ruleId`, `severity`, `category`, `path`, `message`,
+`remediation`, `details`, and optional `line`/`column`.
+
+| Rule ID | Severity | Category | Meaning |
+| --- | --- | --- | --- |
+| `VAL-EMPTY-FILE` | error | content | Empty or whitespace/BOM-only file |
+| `VAL-OVERSIZED-DOCUMENT` | error | content | Byte or character limit exceeded |
+| `VAL-INVALID-DATE` | error | metadata | Malformed, incomplete, or out-of-range year/date |
+| `VAL-DUPLICATE-SLUG` | error | identity | Normalized title slug collision |
+| `VAL-MISSING-TITLE` | error | metadata | Absent or blank title |
+| `VAL-MISSING-SOURCE` | error | metadata | Absent or blank source tag |
+| `VAL-UNSAFE-LINK` | error | security | Disallowed protocol, host, or encoded/control characters |
+| `VAL-MALFORMED-FILENAME` | error | filename | Violates the naming contract |
+| `VAL-INVALID-FRONTMATTER` | error | frontmatter | Unterminated block, bad lines, or duplicate keys |
+| `VAL-UNSAFE-PATH` | error | security | Traversal, absolute prefix, or reserved Windows name |
+| `VAL-UNKNOWN-FIELD` | error | metadata | Key absent from `content-schema.json` |
+| `VAL-INVALID-METADATA` | error | metadata | Field fails schema constraint |
+| `VAL-INVALID-SCHEMA` | error | config | Schema or rules config cannot be loaded |
+| `VAL-MISSING-FILE` | error | content | Expected article file absent on disk |
+| `VAL-DUPLICATE-ID` | error | identity | Two entries share the same stable ID |
+| `VAL-CHECKSUM-MISMATCH` | error | integrity | Body SHA-256 differs from manifest |
+| `VAL-UNTRACKED-FILE` | warning | integrity | Managed `.md` file not listed in manifest |
+
+Typed errors map to diagnostics as follows:
+
+| `InventoryError.code` | Diagnostic `ruleId` |
+| --- | --- |
+| `INVALID_INPUT`, `INVALID_FILENAME` | `VAL-MALFORMED-FILENAME` |
+| `UNSAFE_PATH` | `VAL-UNSAFE-PATH` |
+| `INVALID_MANIFEST`, `INVALID_METADATA`, `INVALID_CACHE` | `VAL-INVALID-METADATA` |
+| `SOURCE_MISSING`, `MANIFEST_MISSING` | `VAL-MISSING-FILE` |
+| `CHECKSUM_MISMATCH` | `VAL-CHECKSUM-MISMATCH` |
+| `TARGET_CONFLICT` | `VAL-DUPLICATE-ID` |
+| `UNTRACKED_FILE` | `VAL-UNTRACKED-FILE` |
+| `INVALID_FRONTMATTER` | `VAL-INVALID-FRONTMATTER` |
+| `UNSUPPORTED_SCHEMA` | `VAL-INVALID-SCHEMA` |
+
+A diagnostic carrying an explicit `ruleId` always takes precedence over the
+error-code mapping.
