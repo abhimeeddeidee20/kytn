@@ -76,3 +76,56 @@ SHA-256 (first 12)`. Regenerate whenever the manifest changes.
 All CLIs exit `0` on success and `1` on failure. Errors are written to stderr
 as `[ERROR_CODE] message` (or `Index generation failed: message`).
 
+## Programmatic APIs
+
+All modules are ESM and take plain values, making them easy to unit test without
+disk I/O.
+
+| Module | Key exports |
+| --- | --- |
+| `scripts/lib/errors.mjs` | `InventoryError`, `ERROR_CODES` |
+| `scripts/lib/ids.mjs` | `computeStableId`, `normalizeSourceKey`, `parseArticleFilename`, `assertSafeRelativePath`, `sha256Text`, `isManagedRootFile` |
+| `scripts/lib/manifest.mjs` | `buildManifest`, `validateManifest`, `parseManifest`, `indexByOldPath`, `indexById` |
+| `scripts/lib/migration.mjs` | `scanRootCorpus`, `verifyMigration`, `runInventory` |
+| `src/core/reader/index.mjs` | `splitFrontmatter`, `readArticle` |
+| `src/core/parser/index.mjs` | `parseCorpusFilename`, `parseManifestFilename` |
+| `src/core/metadata/schema.mjs` | `loadContentSchema`, `loadContentSchemaSync`, `getCachedSchema`, `setCachedSchema` |
+| `src/core/metadata/index.mjs` | `normalizeMetadata`, `validateMetadata`, `serializeFrontmatter`, `normalizeTitle`, `normalizeSource`, `normalizeTags`, `formatYamlValue` |
+| `src/core/diagnostics/index.mjs` | `createDiagnostic`, `getRule`, `mapErrorToRule`, `loadValidationRules` |
+| `src/core/validator/links.mjs` | `extractLinks`, `checkLink`, `checkDocumentLinks` |
+| `src/core/validator/index.mjs` | `validateDocument`, `validateDocuments`, `validateFilenameVariant`, `validateDate`, `slugifyTitle`, `collectManagedArticles` |
+| `src/core/hash-cache/index.mjs` | `computeContentHash`, `createCacheEntry`, `assertCache`, `diffCache`, `loadCache`, `saveCache`, `stableStringify` |
+| `src/core/catalog/index.mjs` | `indexDocument`, `buildCatalog`, `detectDuplicateGroups`, `makeStableSlug`, `extractDate`, `generateCatalog`, `renderCatalog` |
+
+Example:
+
+```js
+import { computeStableId } from './scripts/lib/ids.mjs';
+import { validateDocument } from './src/core/validator/index.mjs';
+import { indexDocument } from './src/core/catalog/index.mjs';
+
+const id = computeStableId('2026 年度科普--什邡财经.md');
+// -> 'art-0ef69ad22686'
+const diagnostics = validateDocument({ path: id + '.md', text: '# Body\n' });
+const entry = indexDocument({ path: `content/articles/${id}.md`, text: '# Body\n' });
+```
+
+Precedence: frontmatter values win over `config/manifest.json` / filename
+fallbacks for title, source, date, and tags. Body hashes always cover the
+normalized body *without* frontmatter.
+
+## Validation reference
+
+### Limits (`config/validation-rules.json` → `limits`)
+
+| Key | Value | Applies to |
+| --- | --- | --- |
+| `maxFileBytes` | `1048576` | UTF-8 byte length of the full document |
+| `maxFileChars` | `1000000` | JavaScript string length |
+| `maxFilenameLength` | `240` | Basename of the source/managed file |
+| `maxTitleLength` | `300` | Parsed or frontmatter title |
+| `maxSlugLength` | `200` | Derived URL-safe slug (including disambiguation suffix) |
+| `maxTags` | `32` | Unique taxonomy tags |
+| `minYear` / `maxYear` | `1900` / `2100` | Year prefix, `year:` field, ISO and Chinese date stamps |
+| `maxLinkLength` | `2048` | Individual extracted URL |
+
