@@ -63,3 +63,33 @@ node scripts/generate-migration-map.mjs
 unknown flags and missing option values exit with code `1`.
 [Full command reference →](docs/usage.md)
 
+## Repository layout
+
+```text
+config/
+  content-schema.json     Frontmatter fields, patterns, and constraints
+  manifest.json           500 stable ID -> old/new path + SHA-256 records
+  validation-rules.json   Limits, link policy, filename policy, diagnostic catalog
+content/articles/         Normalized article corpus (art-<12 hex>.md)
+docs/
+  usage.md                Command reference, API guide, validation tables
+  troubleshooting.md      Error codes, diagnostics, and recovery recipes
+  contributing.md         Development workflow and PR checklist
+  migration-map.md        Generated 500-row old-to-new path lookup table
+scripts/
+  inventory-content.mjs   Migration CLI
+  generate-index.mjs      Catalog index CLI
+  generate-migration-map.mjs
+  lib/                    errors, ids, manifest, migration helpers
+src/core/
+  reader/                 Raw I/O and frontmatter splitting
+  parser/                 Corpus filename parsing (3 pattern families)
+  metadata/               Schema loading, normalization, serialization
+  validator/              Document/filename/date/link validation
+  diagnostics/            Rule catalog and diagnostic records
+  catalog/                Slug generation, duplicate groups, catalog build
+  hash-cache/             SHA-256 incremental cache and diffing
+test/                     CLI and library unit tests
+tests/fixtures/           valid/, invalid/, edge-cases/ corpus samples
+```
+
