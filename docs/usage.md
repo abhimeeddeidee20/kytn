@@ -35,3 +35,44 @@ matching SHA-256, no source file remains at `old_path`, and
 `content/articles/` contains no untracked `.md` files (managed root docs such
 as `README.md` and `CHANGELOG.md` are ignored).
 
+### Catalog generation
+
+```bash
+npm run index:dry-run           # compute stats without writing files
+npm run index                   # write config/catalog.json + config/index-cache.json
+node scripts/generate-index.mjs --force --root /path/to/archive
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--dry-run` | Skip writing catalog and cache |
+| `--force` | Rebuild entries instead of reusing unchanged cached records |
+| `--root <dir>` | Alternative repository root |
+| `--catalog <path>` | Override `config/catalog.json` output |
+| `--cache <path>` | Override `config/index-cache.json` input/output |
+| `--help`, `-h` | Print usage and exit 0 |
+
+Output reports totals for `reused`, `rebuilt`, `added`, `changed`, `removed`,
+and `duplicate_groups`.
+
+### Migration map regeneration
+
+```bash
+node scripts/generate-migration-map.mjs
+```
+
+Reads `config/manifest.json` (v1) and rewrites `docs/migration-map.md` with one
+row per baseline article: `ID | Old Root Path | New Path | Title | Source |
+SHA-256 (first 12)`. Regenerate whenever the manifest changes.
+
+### Tests and CI
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `npm test` | `node --test test/*.test.mjs tests/unit/*.test.mjs` | Unit and CLI tests |
+| `npm run test:coverage` | `node --test --experimental-test-coverage ...` | Coverage thresholds (lines 70%, branches 50%, functions 70%) |
+| `npm run test:ci` | `npm test && npm run test:coverage && npm run index:dry-run` | Full local gate |
+
+All CLIs exit `0` on success and `1` on failure. Errors are written to stderr
+as `[ERROR_CODE] message` (or `Index generation failed: message`).
+
