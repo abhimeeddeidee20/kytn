@@ -129,3 +129,49 @@ normalized body *without* frontmatter.
 | `minYear` / `maxYear` | `1900` / `2100` | Year prefix, `year:` field, ISO and Chinese date stamps |
 | `maxLinkLength` | `2048` | Individual extracted URL |
 
+### Link policy (`linkPolicy`)
+
+| Setting | Value |
+| --- | --- |
+| `allowedProtocols` | `https`, `http`, `mailto` (plus relative links) |
+| `blockedProtocols` | `javascript`, `data`, `vbscript`, `file`, `ftp` |
+| `requireHttps` | `false` |
+| `allowProtocolRelative` | `false` (`//example.com` is rejected) |
+| `allowRelativeLinks` | `true` |
+| `blockedHosts` / `blockedHostPatterns` | empty by default |
+
+Links containing control characters, whitespace-encoded payloads, or malformed
+URLs are rejected as `VAL-UNSAFE-LINK`, with line numbers for inline, reference,
+image, and autolink forms.
+
+### Filename policy (`filenamePolicy`)
+
+| Pattern | Form | Example |
+| --- | --- | --- |
+| `year-space` | `<YYYY> <title>--<source>.md` | `2026 年度科普排行榜--什邡财经.md` |
+| `year-compact` | `<YYYY><title>--<source>.md` | `2026专业专刊：幸运快3回本导师--优享财经.md` |
+| `no-year` | `<title>--<source>.md` | `一分钟看懂：快3平台下载官网--必应农业.md` |
+
+`requireDelimiter: true`, `requireYear: false`, `allowUppercaseExtension: true`
+(`.MD` is accepted). The `--` delimiter is the **last** occurrence in the
+basename; titles may contain `--` as long as the final split yields a non-empty
+title. Year prefixes must be four digits within 1900–2100; full dates such as
+`2026-02-30` are checked against the real calendar.
+
+### Frontmatter schema (`config/content-schema.json`)
+
+`additionalProperties: false`; required fields: `id`, `title`, `source`, `year`.
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `id` | string | `^[a-z][a-z0-9_-]*$` |
+| `title` | string | `minLength: 1` |
+| `source` | string | `maxLength: 120` (empty allowed) |
+| `year` | integer or null | 1900–2100 |
+| `original_filename` | string | `minLength: 1` |
+| `old_path` / `new_path` | string | `new_path` matches `^content/articles/[a-z][a-z0-9_-]*\.md$` |
+| `sha256` | string | `^[a-f0-9]{64}$` |
+| `bytes` | integer | `>= 0` |
+| `pattern` | enum | `year-space`, `year-compact`, `no-year` |
+| `tags` | string[] | unique, 1–64 chars each |
+
