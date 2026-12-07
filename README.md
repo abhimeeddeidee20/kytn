@@ -93,3 +93,22 @@ test/                     CLI and library unit tests
 tests/fixtures/           valid/, invalid/, edge-cases/ corpus samples
 ```
 
+## Validation at a glance
+
+| Area | Key limits / rules | Configuration |
+| --- | --- | --- |
+| File size | `maxFileBytes` 1,048,576; `maxFileChars` 1,000,000 | `config/validation-rules.json` |
+| Names | `maxFilenameLength` 240; `maxTitleLength` 300; `maxSlugLength` 200 | `config/validation-rules.json` |
+| Years | `minYear` 1900, `maxYear` 2100; ISO dates checked as real calendar dates | `config/validation-rules.json` |
+| Tags | `maxTags` 32, unique trimmed strings of 1–64 chars | `config/content-schema.json` |
+| Links | Allow `https`, `http`, `mailto`, relative; block `javascript`, `data`, `vbscript`, `file`, `ftp`, protocol-relative, control/encoded chars, `maxLinkLength` 2048 | `linkPolicy` |
+| Filenames | `<YYYY >title--source.md`, `YYYYtitle--source.md`, or `title--source.md`; ASCII `.md` | `filenamePolicy` |
+
+Every problem is reported as a diagnostic with a stable `VAL-*` rule ID, path,
+optional line/column, and remediation text. Typed `InventoryError` instances
+carry machine-readable codes such as `INVALID_INPUT`, `UNSAFE_PATH`,
+`INVALID_MANIFEST`, `CHECKSUM_MISMATCH`, `TARGET_CONFLICT`, and `INVALID_CACHE`.
+
+[Validation tables and error mapping →](docs/usage.md#validation-reference)
+[Troubleshooting →](docs/troubleshooting.md)
+
