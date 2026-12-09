@@ -112,3 +112,27 @@ carry machine-readable codes such as `INVALID_INPUT`, `UNSAFE_PATH`,
 [Validation tables and error mapping →](docs/usage.md#validation-reference)
 [Troubleshooting →](docs/troubleshooting.md)
 
+## Migration map
+
+`docs/migration-map.md` lists all 500 baseline articles with their ID, original
+root filename, managed path, parsed title and source, and the first 12 hex digits
+of the body SHA-256. It is generated from `config/manifest.json` by
+`node scripts/generate-migration-map.mjs` and should be regenerated whenever the
+manifest changes.
+
+Stable IDs are derived from `sha256(NFKC + whitespace-collapsed + lowercased
+old_path)` with the `art-` prefix and 12 hex characters, so renaming or
+reordering files never changes an existing ID.
+
+## Documentation
+
+- [Usage, commands, and validation reference](docs/usage.md)
+- [Troubleshooting and recovery](docs/troubleshooting.md)
+- [Contributing workflow](docs/contributing.md)
+- [Migration map](docs/migration-map.md)
+- [Release history](CHANGELOG.md)
+
+## License
+
+Internal archive tooling; distribution and reuse follow the repository's
+governance and the origins of the archived material.
