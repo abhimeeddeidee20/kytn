@@ -106,3 +106,57 @@ export function parseReleaseArgs(argv) {
 }
 
 /** Fail if unexpected migrated clutter exists in the repository root. */
+export async function checkRootClean(rootDir = defaultRoot) {
+  const entries = (await fs.readdir(rootDir, { withFileTypes: true }))
+    .filter((e) => !e.name.startsWith('.'));
+  const files = entries.filter((e) => e.isFile()).map((e) => e.name).sort();
+  const dirs = entries.filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  const unexpectedFiles = files.filter((f) => !ALLOWED_ROOT_FILES.includes(f));
+  const unexpectedDirs = dirs.filter((d) => !ALLOWED_ROOT_DIRS.includes(d));
+  if (unexpectedFiles.length > 0 || unexpectedDirs.length > 0) {
+    throw new InventoryError(
+      ERROR_CODES.UNTRACKED_FILE,
+      'Unexpected root clutter found; migrate or remove non-release entries',
+      { unexpectedFiles, unexpectedDirs },
+    );
+  }
+  // Managed root docs must be valid Markdown, and no root-level article may
+  // collide with a manifest old_path (which would break migration verification).
+  const manifest = parseManifest(await fs.readFile(path.join(rootDir, 'config/manifest.json'), 'utf8'));
+  const oldPaths = new Set(manifest.entries.map((entry) => entry.old_path));
+  const leftovers = files.filter((f) => f.toLowerCase().endsWith('.md') && oldPaths.has(f));
+  if (leftovers.length > 0) {
+    throw new InventoryError(
+      ERROR_CODES.UNTRACKED_FILE,
+      `Migrated article sources left in root: ${leftovers.join(', ')}`,
+      { leftovers },
+    );
+  }
+  return { files, dirs, manifestCount: manifest.count };
+}
+
+/** Verify that catalog generation is byte-deterministic across runs and options. */
+export async function checkCatalogDeterminism(rootDir = defaultRoot) {
+  const first = await generateCatalog({ rootDir, dryRun: true });
+  const second = await generateCatalog({ rootDir, dryRun: true });
+  const forced = await generateCatalog({ rootDir, dryRun: true, force: true });
+  const textA = renderCatalog(first.catalog);
+  const textB = renderCatalog(second.catalog);
+  const textForced = renderCatalog(forced.catalog);
+  if (textA !== textB || textA !== textForced) {
+    throw new InventoryError(
+      ERROR_CODES.CHECKSUM_MISMATCH,
+      'Catalog output is not deterministic across repeated or forced runs',
+      { sha256: sha256Text(textA), forcedSha256: sha256Text(textForced) },
+    );
+  }
+  return {
+    sha256: sha256Text(textA),
+    count: first.catalog.count,
+    reused: first.stats.reused,
+    rebuilt: first.stats.rebuilt,
+    duplicateGroups: first.catalog.duplicate_groups.length,
+  };
+}
+
+/** Build deterministic golden fixtures for catalog, manifest, and diagnostics. */
