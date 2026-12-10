@@ -52,3 +52,37 @@ export function snapshotPath(name, baseDir = SNAPSHOT_DIR) {
   }
   return path.resolve(baseDir, name);
 }
+
+/** Compare a value or rendered text against a golden file. */
+export async function assertSnapshot(name, actual, options = {}) {
+  const target = snapshotPath(name, options.baseDir);
+  const rendered = typeof actual === 'string'
+    ? normalizeSnapshotText(actual)
+    : renderSnapshot(actual);
+  if (options.update === true) {
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, rendered, 'utf8');
+    return { matched: false, updated: true, path: target };
+  }
+  let expected;
+  try {
+    expected = normalizeSnapshotText(await fs.readFile(target, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new InventoryError(
+        ERROR_CODES.SOURCE_MISSING,
+        `Missing snapshot ${name}; run with --update-snapshots to generate it`,
+        { path: target, cause: error.code },
+      );
+    }
+    throw error;
+  }
+  if (expected !== rendered) {
+    throw new InventoryError(
+      ERROR_CODES.CHECKSUM_MISMATCH,
+      `Snapshot drift detected in ${name}`,
+      { path: target, expected, actual: rendered },
+    );
+  }
+  return { matched: true, updated: false, path: target };
+}
