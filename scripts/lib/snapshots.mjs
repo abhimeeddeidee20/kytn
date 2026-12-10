@@ -18,3 +18,13 @@ export const SNAPSHOT_DIR = path.resolve(
   'tests',
   'snapshots',
 );
+
+/** Normalize text to LF endings and ensure exactly one trailing newline. */
+export function normalizeSnapshotText(text) {
+  if (typeof text !== 'string') {
+    throw new InventoryError(ERROR_CODES.INVALID_INPUT, 'Snapshot text must be a string');
+  }
+  return `${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`;
+}
+
+/** Render any JSON-serializable value into canonical golden text. */
