@@ -10,3 +10,17 @@ node scripts/release-check.mjs --check-root
 
 echo "[2/6] Unit and snapshot tests"
 npm test
+
+echo "[3/6] Coverage gate"
+npm run test:coverage
+
+echo "[4/6] Manifest and corpus verification"
+npm run inventory:verify
+
+echo "[5/6] Deterministic catalog check"
+npm run release:check
+
+echo "[6/6] Release check suite"
+npm run release:check:all
+
+echo "Release pipeline passed."
