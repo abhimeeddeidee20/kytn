@@ -1,0 +1,12 @@
+# Release verification pipeline (executable by bash; no external CI runner required).
+# Run with: npm run ci   (or: bash ci/pipeline.yml)
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+echo "[1/6] Root hygiene check"
+node scripts/release-check.mjs --check-root
+
+echo "[2/6] Unit and snapshot tests"
+npm test
