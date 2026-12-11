@@ -1,0 +1,11 @@
+[VAL-EMPTY-FILE] ERROR tests/fixtures/edge-cases/2026 空白文档--空白来源.md:1:1 — File is empty or contains only whitespace/BOM characters
+[VAL-OVERSIZED-DOCUMENT] ERROR tests/fixtures/edge-cases/oversized.md — Document exceeds the configured byte or character limit
+[VAL-INVALID-DATE] ERROR tests/fixtures/invalid/2026-02-30 无效日期--测试来源.md — Year/date is malformed, incomplete, or outside the allowed range
+[VAL-DUPLICATE-SLUG] ERROR tests/fixtures/edge-cases/2026 重复标题--另一来源.md — Normalized title slug collides with another document
+[VAL-UNSAFE-LINK] ERROR tests/fixtures/invalid/2026 危险链接--测试来源.md — Link uses a disallowed protocol, host, or contains control/encoded characters
+[VAL-UNSAFE-PATH] ERROR ../outside.md — Path contains traversal segments, absolute prefixes, or reserved Windows names
+[VAL-UNKNOWN-FIELD] ERROR tests/fixtures/edge-cases/2026 未知字段--测试来源.md — Frontmatter declares a field not listed in content-schema.json
+[VAL-MISSING-FILE] ERROR content/articles/art-000000000000.md — Expected article file does not exist on disk
+[VAL-DUPLICATE-ID] ERROR content/articles/art-003af18b685d.md — Two entries declare the same stable article identifier
+[VAL-UNTRACKED-FILE] WARNING content/articles/art-untracked.md — Article exists in the managed directory but is not listed in config/manifest.json
+Summary: 9 error(s), 1 warning(s).
