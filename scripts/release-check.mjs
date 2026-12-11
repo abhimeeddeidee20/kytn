@@ -160,3 +160,62 @@ export async function checkCatalogDeterminism(rootDir = defaultRoot) {
 }
 
 /** Build deterministic golden fixtures for catalog, manifest, and diagnostics. */
+export function buildGoldenArtifacts({ manifest, catalogSummary, diagnostics }) {
+  const ordered = [...manifest.entries].sort((a, b) => a.id.localeCompare(b.id, 'en'));
+  return {
+    'catalog-summary.json': catalogSummary,
+    'diagnostics-report.txt': formatDiagnostics(diagnostics),
+    'manifest-summary.json': {
+      version: manifest.version,
+      count: manifest.count,
+      articles_dir: manifest.articles_dir,
+      id_sha256: sha256Text(ordered.map((e) => e.id).join('\n')),
+      first_id: ordered[0]?.id ?? null,
+      last_id: ordered[ordered.length - 1]?.id ?? null,
+      total_bytes: manifest.entries.reduce((sum, e) => sum + (e.bytes ?? 0), 0),
+    },
+  };
+}
+
+/** Sample diagnostics spanning representative rule families and severities. */
+export function buildDiagnosticFixture() {
+  const collector = new DiagnosticCollector();
+  const cases = [
+    { ruleId: 'VAL-EMPTY-FILE', path: 'tests/fixtures/edge-cases/2026 空白文档--空白来源.md', line: 1, column: 1 },
+    { ruleId: 'VAL-OVERSIZED-DOCUMENT', path: 'tests/fixtures/edge-cases/oversized.md', details: { bytes: 1048577, limit: 1048576 } },
+    { ruleId: 'VAL-INVALID-DATE', path: 'tests/fixtures/invalid/2026-02-30 无效日期--测试来源.md', details: { value: '2026-02-30' } },
+    { ruleId: 'VAL-DUPLICATE-SLUG', path: 'tests/fixtures/edge-cases/2026 重复标题--另一来源.md', details: { slug: '2026-重复标题' } },
+    { ruleId: 'VAL-UNSAFE-LINK', path: 'tests/fixtures/invalid/2026 危险链接--测试来源.md', details: { url: 'javascript:alert(1)' } },
+    { ruleId: 'VAL-UNSAFE-PATH', path: '../outside.md', details: { code: 'UNSAFE_PATH' } },
+    { ruleId: 'VAL-UNKNOWN-FIELD', path: 'tests/fixtures/edge-cases/2026 未知字段--测试来源.md', details: { field: 'unknown' } },
+    { ruleId: 'VAL-MISSING-FILE', path: 'content/articles/art-000000000000.md' },
+    { ruleId: 'VAL-DUPLICATE-ID', path: 'content/articles/art-003af18b685d.md' },
+    { ruleId: 'VAL-UNTRACKED-FILE', path: 'content/articles/art-untracked.md' },
+  ];
+  for (const item of cases) {
+    const { ruleId, ...rest } = item;
+    collector.diagnostics.push(createDiagnostic({ ruleId, ...rest, rules: collector.rules }));
+  }
+  return collector.diagnostics;
+}
+
+/** Compare (or update) all golden files against freshly generated artifacts. */
+export async function checkSnapshots(options = {}) {
+  const rootDir = options.root ?? defaultRoot;
+  const baseDir = options.snapshotDir ?? path.join(rootDir, 'tests', 'snapshots');
+  const manifest = parseManifest(await fs.readFile(path.join(rootDir, 'config/manifest.json'), 'utf8'));
+  const catalogSummary = await checkCatalogDeterminism(rootDir);
+  const diagnostics = buildDiagnosticFixture();
+  const artifacts = buildGoldenArtifacts({ manifest, catalogSummary, diagnostics });
+
+  const results = [];
+  for (const name of GOLDEN_FILES) {
+    const isText = name.endsWith('.txt');
+    const result = await assertSnapshot(name, isText ? artifacts[name] : renderSnapshot(artifacts[name]), {
+      baseDir,
+      update: options.update === true,
+    });
+    results.push({ name, ...result });
+  }
+  return results;
+}
