@@ -219,3 +219,56 @@ export async function checkSnapshots(options = {}) {
   }
   return results;
 }
+
+export async function runReleaseCheck(options = {}) {
+  const report = {};
+  if (options.checkRoot) report.root = await checkRootClean(options.root);
+  if (options.checkCatalog) report.catalog = await checkCatalogDeterminism(options.root);
+  if (options.checkSnapshots) {
+    report.snapshots = await checkSnapshots({
+      root: options.root,
+      update: options.updateSnapshots === true,
+    });
+    report.snapshotDir = path.resolve(options.snapshotDir ?? path.join(options.root, 'tests', 'snapshots'));
+  }
+  return report;
+}
+
+function formatReport(report) {
+  const lines = [];
+  if (report.root) {
+    lines.push(`Root: clean (${report.root.files.length} files, ${report.root.dirs.length} dirs, ${report.root.manifestCount} manifest entries)`);
+  }
+  if (report.catalog) {
+    const c = report.catalog;
+    lines.push(`Catalog: deterministic (${c.count} entries, sha256 ${c.sha256}, ${c.duplicateGroups} duplicate group(s))`);
+  }
+  if (report.snapshots) {
+    const checked = report.snapshots.filter((s) => s.matched).length;
+    const updated = report.snapshots.filter((s) => s.updated).length;
+    lines.push(`Snapshots: ${checked} matched, ${updated} updated (${report.snapshots.length} golden files)`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function main() {
+  const options = parseReleaseArgs(process.argv.slice(2));
+  if (options.help) {
+    process.stdout.write(
+      'Usage: node scripts/release-check.mjs [--check-root | --check-catalog | --check-snapshots | --check-all] [--update-snapshots] [--root <dir>]\n',
+    );
+    return 0;
+  }
+  const report = await runReleaseCheck(options);
+  process.stdout.write(formatReport(report));
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
+    process.stderr.write(`Release check failed: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
